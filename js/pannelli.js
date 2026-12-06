@@ -7,7 +7,7 @@ import * as sync from './sync.js';
 import * as demo from './demo.js';
 import * as store from './store.js';
 import * as D from './dispositivi.js';
-import { esc, $, modal, confirmBox, promptBox, anima } from './ui.js';
+import { esc, $, modal, confirmBox, promptBox, anima, cascata, durata } from './ui.js';
 
 const ICO = {
   sync: '<path d="M7.2 18.5h10a4.3 4.3 0 0 0 .7-8.55 6.2 6.2 0 0 0-11.6-1.1A4.9 4.9 0 0 0 7.2 18.5z"/>',
@@ -279,6 +279,17 @@ function pannello(html, lato, btn) {
     dlg.style.setProperty('--pan-top', Math.max(8, fondo + 6) + 'px');
     dlg.style.setProperty('--bar-bottom', Math.max(0, fondo) + 'px');
   }
+  // si espande dal pulsante che lo apre (transform-origin, style.css) e le voci entrano in cascata (ANIMAZIONI.md)
+  if (btn) {
+    const b = btn.getBoundingClientRect(), r = dlg.getBoundingClientRect();
+    dlg.style.setProperty('--orig', `${Math.round(b.left + b.width / 2 - r.left)}px ${Math.round(b.top + b.height / 2 - r.top)}px`);
+  }
+  // (dopo il disegno del contenuto, che per la sincronizzazione arriva subito dopo questa funzione)
+  queueMicrotask(() => {
+    const voci = [...dlg.querySelectorAll('.pan-body > :not(.pan-head)')].flatMap((el) => (el.matches('ul') ? [...el.children] : [el]));
+    cascata(voci, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }],
+      { durata: '--t-spring', curva: '--e-spring', ritardo: 2 * durata('--t-stagger') });
+  });
   return dlg;
 }
 

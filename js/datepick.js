@@ -3,7 +3,7 @@
 // ascolta come un input normale) e da un pulsante che mostra il valore e apre il calendario. Il pulsante è
 // gestito da un solo ascolto sul documento: basta mettere nella pagina il codice di `dateInput`, `monthInput`
 // o `yearInput`. Quando si sceglie, l'input nascosto lancia 'input' e 'change'.
-import { modal, $, esc } from './ui.js';
+import { modal, $, esc, anima } from './ui.js';
 import { MESI, MESI_BREVI } from './model.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -43,6 +43,16 @@ export function setPick(inp, v) {
 }
 export const focusPick = (inp) => pickButton(inp)?.focus();
 
+// Cambiando mese (o anno) le caselle scorrono in orizzontale, nel verso della freccia toccata (ANIMAZIONI.md).
+// I calendari sono finestre con la classe 'picker': su telefono salgono come fogli, su schermo largo si espandono
+// dal pulsante che li apre (ui.modal e style.css).
+function scorri(dlg, verso) {
+  for (const el of dlg.querySelectorAll('.dp-grid > .dp-day')) {
+    anima(el, [{ transform: `translateX(${verso * 24}px)` }, { transform: 'none' }], { durata: '--t-move', curva: '--e-spring' });
+    anima(el, [{ opacity: 0 }, { opacity: 1 }], { durata: '--t-fast', curva: 'linear' });
+  }
+}
+
 // ---------------------------------------------------------------- calendario dei giorni
 // `y`, `m` e `selected` sono il mese mostrato all'apertura e il giorno scelto (selected può essere null).
 // `min` e `max` (ISO) limitano i giorni scelgibili; `vuoto` è il testo del pulsante che toglie la data (assente = non si può togliere).
@@ -58,7 +68,7 @@ export function dayPicker({ y, m, selected = null, min = '', max = '', vuoto = '
       </header>
       <div class="dp-grid"></div>
       <div class="actions">${vuoto ? `<button type="button" class="btn ghost" data-none>${esc(vuoto)}</button>` : ''}<button type="button" class="btn ghost" data-x>Annulla</button></div>
-    </div>`);
+    </div>`, { cls: 'picker' });
   function paint() {
     const n = new Date(cy, cm, 0).getDate();
     const first = (new Date(cy, cm - 1, 1).getDay() + 6) % 7; // il lunedì è la prima colonna
@@ -80,7 +90,7 @@ export function dayPicker({ y, m, selected = null, min = '', max = '', vuoto = '
     if (nav) {
       cm += Number(nav.dataset.nav);
       if (cm < 1) { cm = 12; cy--; } else if (cm > 12) { cm = 1; cy++; }
-      paint();
+      paint(); scorri(dlg, Number(nav.dataset.nav));
       return;
     }
     const b = e.target.closest('[data-day]');
@@ -106,7 +116,7 @@ export function monthPicker({ y, m = null, min = '', max = '', vuoto = '', onPic
       </header>
       <div class="dp-grid dp-months"></div>
       <div class="actions">${vuoto ? `<button type="button" class="btn ghost" data-none>${esc(vuoto)}</button>` : ''}<button type="button" class="btn ghost" data-x>Annulla</button></div>
-    </div>`);
+    </div>`, { cls: 'picker' });
   function paint() {
     const t = new Date();
     let cells = '';
@@ -121,7 +131,7 @@ export function monthPicker({ y, m = null, min = '', max = '', vuoto = '', onPic
   }
   dlg.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
-    if (nav) { cy += Number(nav.dataset.nav); paint(); return; }
+    if (nav) { cy += Number(nav.dataset.nav); paint(); scorri(dlg, Number(nav.dataset.nav)); return; }
     const b = e.target.closest('[data-month]');
     if (b) { dlg.close(); onPick(cy, Number(b.dataset.month)); return; }
     if (e.target.closest('[data-none]')) { dlg.close(); onPick(cy, null); return; }
@@ -144,7 +154,7 @@ export function yearPicker({ y, onPick }) {
       </header>
       <div class="dp-grid dp-months"></div>
       <div class="actions"><button type="button" class="btn ghost" data-x>Annulla</button></div>
-    </div>`);
+    </div>`, { cls: 'picker' });
   function paint() {
     const adesso = new Date().getFullYear();
     let cells = '';
@@ -156,7 +166,7 @@ export function yearPicker({ y, onPick }) {
   }
   dlg.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
-    if (nav) { base += Number(nav.dataset.nav); paint(); return; }
+    if (nav) { base += Number(nav.dataset.nav); paint(); scorri(dlg, Math.sign(Number(nav.dataset.nav))); return; }
     const b = e.target.closest('[data-year]');
     if (b) { dlg.close(); onPick(Number(b.dataset.year)); return; }
     if (e.target.closest('[data-x]')) dlg.close();

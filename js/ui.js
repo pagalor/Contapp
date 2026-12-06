@@ -5,25 +5,42 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// Toast: sale dal basso di 16 px con un rimbalzo e scende in dissolvenza (ANIMAZIONI.md). Ne esiste uno alla volta:
+// se ne arriva un altro, quello vecchio svanisce subito e il nuovo sale al suo posto.
 let toastTimer;
 export function toast(msg, { action, onAction, ms = 3500 } = {}) {
   const el = $('#toast');
+  for (const a of el.getAnimations()) a.cancel();
   el.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button">${esc(action)}</button>` : ''}`;
   el.hidden = false;
-  el.classList.add('show');
+  anima(el, [{ translate: '0 16px' }, { translate: '0 0' }], { durata: '--t-spring', curva: '--e-lively' });
+  anima(el, [{ opacity: 0 }, { opacity: 1 }], { durata: '--t-fast', curva: 'linear' });
   if (action) $('button', el).onclick = () => { hide(); onAction && onAction(); };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hide, ms);
-  function hide() { el.classList.remove('show'); setTimeout(() => { el.hidden = true; }, 200); }
+  function hide() {
+    clearTimeout(toastTimer);
+    for (const a of el.getAnimations()) a.cancel();
+    const a = anima(el, [{ translate: '0 0', opacity: 1 }, { translate: '0 16px', opacity: 0 }], { durata: '--t-move', curva: '--e-in', fill: 'forwards' });
+    if (!a) { el.hidden = true; return; }
+    a.onfinish = () => { el.hidden = true; a.cancel(); };
+  }
 }
 
 // Finestra modale basata su <dialog>. Restituisce il dialog; chiamare dlg.close() per chiudere.
 // Con { sheet: true } la finestra occupa tutto lo schermo e segue l'area visibile, così la tastiera non copre i pulsanti.
-// cls aggiunge altre classi (per esempio i pannelli dell'account e della sincronizzazione).
+// cls aggiunge altre classi (per esempio i pannelli dell'account e della sincronizzazione, i calendari 'picker').
+// Movimento (ANIMAZIONI.md, «Finestre, pannelli e toast»): l'entrata è in style.css; l'uscita la fa una copia della
+// finestra (vedi esceFinestra), così il dialog si chiude subito (onClose, focus, finestra successiva) e nulla aspetta
+// l'animazione. Sul telefono le finestre si chiudono anche trascinandole in basso dalla striscia in cima.
+const mqTelefono = typeof matchMedia === 'function' ? matchMedia('(max-width: 899.98px)') : null;
 export function modal(html, { onClose, wide, sheet, cls } = {}) {
+  const apertaDa = document.activeElement;
   const dlg = document.createElement('dialog');
   dlg.className = 'modal' + (wide ? ' wide' : '') + (sheet ? ' sheet' : '') + (cls ? ' ' + cls : '');
   dlg.innerHTML = html;
+  const pannello = dlg.classList.contains('panel');
+  if (!pannello && !sheet) dlg.insertAdjacentHTML('afterbegin', '<div class="maniglia" aria-hidden="true"></div>');
   document.body.appendChild(dlg);
   // Sul telefono le finestre salgono dal basso (CSS): --kb è l'altezza della tastiera, così il foglio resta sopra
   const vv = window.visualViewport;
@@ -31,14 +48,100 @@ export function modal(html, { onClose, wide, sheet, cls } = {}) {
     ? () => { dlg.style.height = vv.height + 'px'; dlg.style.top = vv.offsetTop + 'px'; }
     : () => { dlg.style.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px'); };
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+  // Prima di chiudersi la finestra si fotografa (posizione e copia del contenuto): dopo la chiusura non è più visibile.
+  // Le vie di chiusura sono dlg.close(), un form method="dialog" (submit) ed Esc (cancel).
+  let foto = null, uscita = false;
+  const fotografa = () => { if (dlg.open && animazioniAttive()) foto = { r: dlg.getBoundingClientRect(), top: dlg.scrollTop, copia: dlg.cloneNode(true) }; };
+  const esci = () => { if (uscita) return; uscita = true; if (foto) esceFinestra(dlg, foto); foto = null; };
+  const chiudi = dlg.close.bind(dlg);
+  dlg.close = (v) => { const aperta = dlg.open; fotografa(); chiudi(v); if (aperta) esci(); };
+  dlg.addEventListener('submit', fotografa, true);
+  dlg.addEventListener('cancel', fotografa);
   dlg.addEventListener('close', () => {
+    esci();
     if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
     dlg.remove(); onClose && onClose();
   });
   // Nelle finestre a tutto schermo un tocco accidentale fuori dai campi non deve chiudere nulla
-  if (!sheet) dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  if (!sheet) dlg.addEventListener('click', (e) => { if (e.target === dlg && !dlg._trascinata) dlg.close(); dlg._trascinata = false; });
+  if (!pannello && !sheet) trascinaPerChiudere(dlg);
   dlg.showModal();
+  // I calendari su schermo largo si espandono dal pulsante che li ha aperti (transform-origin, in style.css)
+  if (dlg.classList.contains('picker') && apertaDa?.getBoundingClientRect && apertaDa !== document.body) {
+    const b = apertaDa.getBoundingClientRect(), r = dlg.getBoundingClientRect();
+    dlg.style.setProperty('--orig', `${Math.round(b.left + b.width / 2 - r.left)}px ${Math.round(b.top + b.height / 2 - r.top)}px`);
+  }
   return dlg;
+}
+
+// Uscita di una finestra già chiusa: una copia inerte nello stesso punto (nello strato superiore, sopra le finestre
+// ancora aperte, grazie al popover) con il suo velo scuro. Su telefono scende (--t-move, --e-in); su desktop
+// svanisce scalando a 0,97 (--t-fast); i pannelli si richiudono verso il pulsante; i calendari svaniscono.
+function esceFinestra(dlg, { r, top, copia }) {
+  const telefono = mqTelefono?.matches;
+  const pannello = dlg.classList.contains('panel');
+  const velo = document.createElement('div');
+  velo.className = 'dlg-velo';
+  if (pannello) velo.style.top = dlg.style.getPropertyValue('--bar-bottom') || '0px';
+  const f = document.createElement('div');
+  f.className = dlg.className + ' dlg-fantasma';
+  f.style.cssText = dlg.style.cssText;
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: '' });
+  // la copia non deve avere id né gruppi di radio in comune con la pagina
+  for (const el of copia.querySelectorAll('[id]')) el.removeAttribute('id');
+  for (const el of copia.querySelectorAll('input[type="radio"][name]')) el.removeAttribute('name');
+  f.append(...copia.childNodes);
+  f.inert = true; velo.inert = true;
+  f.setAttribute('aria-hidden', 'true');
+  for (const el of [velo, f]) {
+    document.body.appendChild(el);
+    if (el.showPopover) { el.popover = 'manual'; try { el.showPopover(); } catch { /* resta sopra con lo z-index */ } }
+  }
+  f.scrollTop = top;
+  let kf, opz;
+  if (pannello) {
+    kf = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.7)' }]; opz = { durata: '--t-move', curva: '--e-in' };
+  } else if (telefono) {
+    const da = dlg._trascinato || 0;
+    kf = [{ transform: `translateY(${da}px)` }, { transform: `translateY(${Math.max(r.height, window.innerHeight - r.top)}px)` }];
+    opz = { durata: '--t-move', curva: '--e-in' };
+  } else if (dlg.classList.contains('picker')) {
+    kf = [{ opacity: 1 }, { opacity: 0 }]; opz = { durata: '--t-fast', curva: 'linear' };
+  } else {
+    kf = [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.97)' }]; opz = { durata: '--t-fast', curva: '--e-in' };
+  }
+  const a = anima(f, kf, { ...opz, fill: 'forwards' });
+  anima(velo, [{ opacity: 1 }, { opacity: 0 }], { durata: opz.durata, curva: 'linear', fill: 'forwards' });
+  const via = () => { f.remove(); velo.remove(); };
+  if (a) a.finished.then(via, via); else via();
+}
+
+// Su telefono una finestra si trascina in basso dalla striscia in cima (.maniglia o intestazione), solo se il suo
+// contenuto è in cima: segue il dito e, oltre un terzo della sua altezza, si chiude; altrimenti torna su a molla.
+function trascinaPerChiudere(dlg) {
+  let y0 = null, dy = 0, id = null;
+  dlg.addEventListener('pointerdown', (e) => {
+    if (!mqTelefono?.matches || e.button > 0 || dlg.scrollTop > 0) return;
+    if (!e.target.closest('.maniglia') && !(e.target.closest('.dlg-head') && !e.target.closest('button, a, input, select, textarea, label'))) return;
+    y0 = e.clientY; dy = 0; id = e.pointerId;
+    for (const a of dlg.getAnimations()) a.finish(); // l'entrata, se non è ancora finita
+    try { dlg.setPointerCapture(id); } catch { /* niente cattura: il gesto segue comunque */ }
+  });
+  dlg.addEventListener('pointermove', (e) => {
+    if (y0 === null || e.pointerId !== id) return;
+    dy = Math.max(0, e.clientY - y0);
+    dlg.style.transform = dy ? `translateY(${dy}px)` : '';
+  });
+  const fine = (e) => {
+    if (y0 === null || e.pointerId !== id) return;
+    y0 = null;
+    if (dy > 4) dlg._trascinata = true; // il click che segue il rilascio non chiude la finestra
+    if (dy > dlg.offsetHeight / 3) { dlg._trascinato = dy; dlg.close(); return; }
+    dlg.style.transform = '';
+    if (dy) anima(dlg, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { durata: '--t-spring', curva: '--e-spring' });
+  };
+  dlg.addEventListener('pointerup', fine);
+  dlg.addEventListener('pointercancel', fine);
 }
 
 export function confirmBox(msg, { ok = 'Conferma', danger = false } = {}) {
@@ -182,6 +285,7 @@ export function setupTooltips() {
   document.body.appendChild(tip);
   let current = null;
   const show = (el, x, y) => {
+    if (current !== el) { current?.classList.remove('tip-su'); el.classList.add('tip-su'); }
     current = el;
     tip.textContent = el.dataset.tip;
     tip.hidden = false;
@@ -191,7 +295,7 @@ export function setupTooltips() {
     if (top < 8) top = y + 16;
     tip.style.left = left + 'px'; tip.style.top = top + 'px';
   };
-  const hide = () => { tip.hidden = true; current = null; };
+  const hide = () => { tip.hidden = true; current?.classList.remove('tip-su'); current = null; };
   document.addEventListener('pointerover', (e) => {
     const el = e.target.closest?.('[data-tip]');
     if (el && e.pointerType === 'mouse') show(el, e.clientX, e.clientY);

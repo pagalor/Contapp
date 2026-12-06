@@ -108,7 +108,7 @@ function ripartizione(groups, tot, inv) {
     size: 200, center: fmtEur0(totPos), label: vInv > 0 ? 'Patrimonio' : 'Fondi', sub: nVoci === 1 ? '1 voce' : vInv > 0 ? `${nVoci} voci` : `${nVoci} gruppi`, toggle: true,
     slices: [...vivi.map((g) => ({ label: M.gruppoNome(g), value: Math.max(0, tot.gruppi[g] || 0), color: `var(--g-${g})` })),
       ...(vInv > 0 ? [{ label: 'Investimenti', value: vInv, color: 'var(--g-invest)' }] : [])],
-    key: 'patrimonio:' + vivi.join('|') + (vInv > 0 ? '|invest' : ''),
+    key: 'patrimonio:' + vivi.join('|') + (vInv > 0 ? '|invest' : ''), valore: Math.round(totPos),
   });
   return `<section class="card pat-rip" aria-label="Ripartizione per gruppo">
     <h2>Ripartizione</h2>
@@ -251,7 +251,7 @@ function updateChart() {
     vals(p);
   };
   chart.innerHTML = C.stackedTime({
-    width: Math.floor(chart.clientWidth || 600), points,
+    width: Math.floor(chart.clientWidth || 600), points, key: `pat-andamento:${points[0].date}:${points[points.length - 1].date}`,
     markers: inizio && hasSnaps ? [{ date: inizio, label: 'calcolo automatico' }] : [],
   });
   C.bindTimeHover(chart, show);

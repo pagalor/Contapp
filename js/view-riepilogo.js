@@ -35,6 +35,9 @@ export function render(el, { anno } = {}) {
   const ys = M.years();
   const now = new Date().getFullYear();
   sel = anno === 'tutto' ? 'tutto' : Number(anno) || (ys.includes(now) ? now : ys[ys.length - 1] || now);
+  // cambio di periodo dalla pagina stessa: le barre passeranno dall'altezza di prima a quella nuova (C.adattaBarre)
+  const barre = el.querySelector('#ch-bars');
+  barrePrecedenti = barre ? C.barrePrima(barre) : null;
   el.innerHTML = `
     <section class="riepilogo">
       <header class="page-head rie-head">
@@ -122,8 +125,12 @@ const width = (id) => Math.floor($(id, root)?.clientWidth || 600);
 
 // Disegna la pagina; il saldo del periodo conta (ui.contaImporti)
 function draw() { drawPagina(); contaImporti(root); }
+let barrePrecedenti = null, chiaveBarre = '';
 function drawPagina() {
   const body = $('#rie-body', root);
+  const barre = $('#ch-bars', root);
+  const prima = barre ? C.barrePrima(barre) : barrePrecedenti;
+  barrePrecedenti = null;
   const tutto = sel === 'tutto';
   const [lo, hi] = tutto ? rangeKeys() : [-Infinity, Infinity];
   const inR = (y, i) => y * 12 + i >= lo && y * 12 + i <= hi; // i: mese 0–11
@@ -228,9 +235,13 @@ function drawPagina() {
   $('#ch-bars', root).innerHTML = C.bars({
     width: width('#ch-bars'), labels,
     series: [{ name: 'Entrate', cls: 'in', values: vin }, { name: 'Uscite', cls: 'out', values: vout }, { name: 'Saldo', values: vsal, clsOf: saldoCls }],
+    key: `rie-barre:${sel}:${lo}:${hi}`,
   });
+  // un altro periodo: le barre si adattano ai nuovi valori senza ripartire da zero
+  if (prima?.length && chiaveBarre !== `rie-barre:${sel}:${lo}:${hi}`) C.adattaBarre($('#ch-bars', root), prima);
+  chiaveBarre = `rie-barre:${sel}:${lo}:${hi}`;
   const lineBox = $('#ch-line', root), lineInfo = $('#ch-line-info', root);
-  lineBox.innerHTML = C.line({ width: width('#ch-line'), points: cum, cls: 'line-saldo' });
+  lineBox.innerHTML = C.line({ width: width('#ch-line'), points: cum, cls: 'line-saldo', key: `rie-linea:${sel}:${lo}:${hi}` });
   // toccando o passando il mouse sul grafico si legge il saldo accumulato di quel mese
   C.bindTimeHover(lineBox, (i) => {
     const p = cum[i ?? cum.length - 1];

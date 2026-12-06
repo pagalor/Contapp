@@ -2,7 +2,7 @@
 import * as M from './model.js';
 import * as C from './charts.js';
 import { fmtEur, fmtEur0 } from './expr.js';
-import { esc } from './ui.js';
+import { esc, anima as animaEl, animazioniAttive, ingresso } from './ui.js';
 
 export function catBars(list, tipo) {
   const rows = M.byCategory(list, tipo);
@@ -11,7 +11,7 @@ export function catBars(list, tipo) {
   const slices = rows.map((r) => ({ label: M.catLabel(r.cat), value: r.tot, color: r.cat?.data.colore || 'var(--text-3)' }));
   const pie = C.donut({
     size: 200, center: fmtEur0(tot), label: tipo === 'in' ? 'Entrate' : 'Uscite', sub: rows.length === 1 ? '1 categoria' : `${rows.length} categorie`, toggle: true, slices,
-    key: `${tipo}:${slices.map((s) => s.label).join('|')}`,
+    key: `${tipo}:${slices.map((s) => s.label).join('|')}`, valore: Math.round(tot),
   });
   // Si vede solo la torta: toccando il centro si aprono le voci (vedi il gestore in fondo al file)
   return `<div class="cat-split"><div class="pie">${pie}</div><ul class="catbars" hidden>${rows.map((r) => {
@@ -65,16 +65,12 @@ export function tagPies(list) {
 }
 
 // Apre o chiude l'elenco delle voci sotto la torta (split = il suo .cat-split).
-// Con anima: il riquadro cambia altezza con la molla dell'app, la torta scivola al suo posto (su schermo largo va
-// accanto all'elenco), le voci entrano in cascata e il riempimento di ogni scheda cresce da zero (CSS .pie-entra).
-// Niente animazioni con prefers-reduced-motion.
-function molla() {
-  const v = getComputedStyle(document.documentElement).getPropertyValue('--spring').trim();
-  try { document.body.animate([], { easing: v }); return v; } catch { return 'cubic-bezier(.3, 1.3, .5, 1)'; }
-}
+// Con anima: il riquadro cambia altezza a molla (--t-spring, --e-spring), la torta scivola al suo posto (FLIP: su
+// schermo largo va accanto all'elenco), le voci entrano in cascata e il riempimento di ogni scheda cresce da zero
+// (regole sotto .catbars.entra in style.css, grazie a @property --p). Niente animazioni con il movimento ridotto.
 export function setPieOpen(split, open, anima = false) {
   if (!split) return;
-  const muovi = anima && !matchMedia('(prefers-reduced-motion: reduce)').matches && split.animate;
+  const muovi = anima && animazioniAttive();
   const pie = split.querySelector('.pie');
   const h0 = split.offsetHeight, r0 = pie?.getBoundingClientRect();
   split.classList.toggle('open', open);
@@ -84,18 +80,15 @@ export function setPieOpen(split, open, anima = false) {
   const chev = split.querySelector('.donut-chev');
   if (chev) chev.textContent = open ? '▴' : '▾';
   if (!muovi) return;
-  const easing = molla(), durata = 480;
+  const molla = { durata: '--t-spring', curva: '--e-spring' };
   const h1 = split.offsetHeight, r1 = pie?.getBoundingClientRect();
-  split.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: durata, easing });
+  animaEl(split, [{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], molla);
   if (r0 && r1 && (Math.abs(r0.left - r1.left) > 1 || Math.abs(r0.top - r1.top) > 1)) {
-    pie.animate([{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px)` }, { transform: 'none' }], { duration: durata, easing });
+    animaEl(pie, [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px)` }, { transform: 'none' }], molla);
   }
   if (open && list) {
     [...list.children].slice(0, 16).forEach((li, i) => li.style.setProperty('--i', i));
-    list.classList.remove('pie-entra');
-    void list.offsetWidth;
-    list.classList.add('pie-entra');
-    setTimeout(() => list.classList.remove('pie-entra'), 1400);
+    ingresso(list);
   }
 }
 

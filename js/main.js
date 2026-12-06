@@ -258,7 +258,7 @@ function avvisoScadenze(n, rate) {
 
 async function boot() {
   vAspetto.applyTheme();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', vAspetto.applyTheme);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => vAspetto.applyTheme(true));
   if (demo.attiva) {
     demo.mostraAvviso();
     await demo.controllaVersione().catch(() => {});

@@ -143,10 +143,14 @@ Le liste lunghe non si mostrano per intero: stanno in gruppi che si aprono con u
 
 ## Movimento
 
-- **Animazioni "a molla":** si fanno con `transition-timing-function: linear(…)`, che approssima una molla (durata 350–450 ms per gli spostamenti, 200 ms per gli effetti di colore).
+Le animazioni sono descritte in **`ANIMAZIONI.md`**: principi, variabili di durata e curva, funzioni condivise di `js/ui.js` ed elemento per elemento (pulsanti, pagine, gruppi, righe, grafici, finestre, toast, tema). Qui solo l'essenziale:
+
+- **Variabili:** durate (`--t-press`, `--t-fast`, `--t-move`, `--t-spring`, `--t-lively`, `--t-stagger` e quelle dei casi particolari) e curve (`--e-out`, `--e-in`, `--e-spring`, `--e-lively`) stanno in `palette.css`. Nessuna durata o curva scritta a mano in `style.css` o nei JS: in JavaScript si leggono con `ui.durata` e `ui.curva`, o si anima con `ui.anima`.
+- **A molla, ma composta:** gli spostamenti hanno un leggero rimbalzo (`--e-spring`; `--e-lively` per barre e grafici); colori e opacità cambiano in modo lineare e veloce.
 - **Pressione dei pulsanti:** alla pressione l'angolo dei pulsanti si stringe leggermente (da capsula a `--r-m`), poi torna com'era.
-- **Pannelli e finestre:** entrano scorrendo dal bordo da cui partono.
-- **Riduzione del movimento:** con `prefers-reduced-motion` tutto diventa istantaneo, come oggi.
+- **Pannelli e finestre:** su telefono le finestre salgono dal basso (e si chiudono trascinandole giù dalla striscia in cima); su desktop scalano dal centro; i pannelli della barra in alto si espandono dal pulsante che li apre.
+- **Niente animazioni sui ridisegni automatici** (sincronizzazione, ricorrenti e rate generati): `ui.senzaAnimazioni`.
+- **Riduzione del movimento:** con `prefers-reduced-motion` spariscono spostamenti, scale, conteggi e cascate; restano solo brevi dissolvenze dove servono (`.rm-dissolvenza`).
 
 ## Tema scuro
 

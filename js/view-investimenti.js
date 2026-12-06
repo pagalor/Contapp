@@ -110,7 +110,7 @@ function torta(tipi, perTipo) {
   const svg = C.donut({
     size: 200, center: fmtEur0(tot), label: 'Investimenti', sub: tipi.length === 1 ? '1 tipologia' : `${tipi.length} tipologie`, toggle: true,
     slices: tipi.map((t) => ({ label: M.tipoInvNome(t), value: Math.max(0, perTipo[t] || 0), color: `var(--t-${t})` })),
-    key: 'investimenti:' + tipi.join('|'),
+    key: 'investimenti:' + tipi.join('|'), valore: Math.round(tot),
   });
   return `<section class="card pat-rip" aria-label="Ripartizione per tipologia">
     <h2>Ripartizione</h2>
@@ -187,7 +187,7 @@ function drawChart(id) {
   box.innerHTML = `<section class="card"><h2>Valore nel tempo</h2><div class="chart-info" aria-live="polite"></div><div class="chart-box"></div></section>`;
   const chart = $('.chart-box', box), info = $('.chart-info', box);
   const points = serie.map((p) => ({ date: p.date, label: fmtD(p.date), parts: [{ key: 'invest', cls: 'invest', value: p.valore }] }));
-  chart.innerHTML = C.stackedTime({ width: Math.floor(chart.clientWidth || 600), points });
+  chart.innerHTML = C.stackedTime({ width: Math.floor(chart.clientWidth || 600), points, key: `inv-valore:${id}` });
   const show = (i) => {
     const p = serie[i ?? serie.length - 1];
     info.innerHTML = `<b>${i == null && p.date === M.todayIso() ? 'Oggi' : fmtDLong(p.date)}</b> · Valore <b>${fmtEur(p.valore)}</b>`;
