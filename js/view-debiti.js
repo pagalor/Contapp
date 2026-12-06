@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, saldoCls, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox, errore } from './ui.js';
+import { esc, $, $$, modal, toast, confirmBox, errore, lampeggia } from './ui.js';
 import { dateInput } from './datepick.js';
 import * as G from './gruppi.js';
 
@@ -212,5 +212,6 @@ function editor(rec) {
     store.save('debt', rec ? rec.id : store.newId(), data);
     toast(isNew ? 'Registrato' : 'Aggiornato');
     draw();
+    if (!isNew) lampeggia(root, `.debt[data-id="${CSS.escape(rec.id)}"]`);
   });
 }

@@ -1,7 +1,7 @@
 // Riga con barra di un budget, condivisa da Mese e dalla pagina Budget.
 import * as M from './model.js';
 import { fmt, fmtEur } from './expr.js';
-import { esc } from './ui.js';
+import { esc, anima } from './ui.js';
 import * as store from './store.js';
 
 export function statoTesto(s) {
@@ -78,4 +78,27 @@ export function movListHTML(list) {
       <span class="muted">${d.d ? d.d + ' ' : ''}${M.MESI_BREVI[d.m - 1].toLowerCase()}</span>
       <span>${esc(d.desc || 'Senza descrizione')}</span><span class="num${M.rimborsoReso(r) ? ' in' : ''}">${M.rimborsoReso(r) ? '−' : ''}${fmt(d.val)}</span></a>`;
   }).join('')}</div>`;
+}
+
+// Barre che cambiano dopo una modifica (ANIMAZIONI.md, "Avvisi e budget"): prima del ridisegno si fotografano
+// larghezza e colore del riempimento di ogni budget, dopo il riempimento passa dalla larghezza di prima alla nuova
+// (--t-lively a molla viva) e il colore cambia in --t-move (per esempio da «nei limiti» a «vicino al limite»).
+// L'ingresso con la pagina è in CSS (sotto .entra).
+export function fotografaBarre(box) {
+  const m = new Map();
+  for (const f of box?.querySelectorAll('.bud[data-id] .bud-fill') || []) {
+    const r = f.getBoundingClientRect();
+    if (r.width || r.height) m.set(f.closest('.bud').dataset.id, { w: r.width, c: getComputedStyle(f).backgroundColor });
+  }
+  return m;
+}
+export function animaBarre(box, prima) {
+  for (const f of box?.querySelectorAll('.bud[data-id] .bud-fill') || []) {
+    const o = prima.get(f.closest('.bud').dataset.id);
+    if (!o) continue;
+    const w = f.getBoundingClientRect().width;
+    const c = getComputedStyle(f).backgroundColor;
+    if (w && Math.abs(o.w - w) > 0.5) anima(f, [{ transform: `scaleX(${o.w / w})` }, { transform: 'none' }], { durata: '--t-lively', curva: '--e-lively' });
+    if (o.c !== c) anima(f, [{ backgroundColor: o.c }, { backgroundColor: c }], { durata: '--t-move', curva: 'linear' });
+  }
 }

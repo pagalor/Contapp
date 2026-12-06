@@ -477,17 +477,20 @@ details.alert summary { cursor: pointer; }
 /* Freccia a capsula delle voci extra (come la freccia di ogni notifica) */
 .c-exp {
   grid-area: exp; align-self: center; justify-self: center; width: 36px; height: 30px; border: 0; border-radius: var(--r-pill); cursor: pointer;
-  background: var(--surface-2); color: var(--text); display: grid; place-items: center; transition: background-color .2s;
+  background: var(--surface-2); color: var(--text); display: grid; place-items: center; transition: background-color var(--t-fast) linear;
 }
-.c-exp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s var(--spring); }
+.c-exp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-move) var(--e-spring); }
 .c-exp[aria-expanded="true"] svg { transform: rotate(180deg); }
 .c-exp:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 .row.open .c-exp { background: var(--surface); }
 @media (pointer: coarse) { .c-exp { width: 40px; height: 36px; } }
 .row.has-note .c-more::after { content: ""; position: absolute; top: 6px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
-.row.excluded .c-amt, .row.excluded .c-desc { text-decoration: line-through; opacity: .55; }
-.row.flash { animation: flash 1.6s ease-out; }
-@keyframes flash { from { background: color-mix(in srgb, var(--primary) 16%, transparent); } }
+.row > .c-amt, .row > .c-desc { transition: opacity var(--t-move) linear; }
+.row.excluded .c-amt, .row.excluded .c-desc { opacity: .55; }
+/* Esclusa dai totali: la linea che barra importo e descrizione è uno sfondo del testo (.c-txt), così si disegna
+   da sinistra a destra quando si accende l'interruttore */
+.row .c-txt { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1.5px; transition: background-size var(--t-move) var(--e-out); }
+.row.excluded .c-txt { background-size: 100% 1.5px; }
 .tagline { grid-area: tags; display: flex; flex-wrap: wrap; gap: .3rem; padding: .35rem .45rem 0 calc(40px + .6rem); }
 .tagline:empty { display: none; }
 .tag {
@@ -495,7 +498,8 @@ details.alert summary { cursor: pointer; }
   background: var(--surface-2); border: 1px solid var(--surface-2); border-radius: 999px; padding: .08rem .55rem; white-space: nowrap;
 }
 a.tag:hover { color: var(--text); border-color: var(--outline); }
-.details { grid-area: det; padding: .2rem .7rem .9rem; }
+.details { grid-area: det; }
+.det-in { padding: .2rem .7rem .9rem; }
 /* le voci extra stanno su una riga tonale: campi e pulsanti su --surface */
 .details { --field-bg: var(--surface); }
 .details .btn { background: var(--surface); }
@@ -964,7 +968,7 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .cal-day {
   font: inherit; color: var(--text); border: 2px solid transparent; border-radius: var(--r-s); min-height: 4.6rem; padding: .35rem .4rem;
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px; cursor: pointer; text-align: left; overflow: hidden;
-  background: var(--cal, var(--surface-2));
+  background: var(--cal, var(--surface-2)); transition: border-color var(--t-move) linear;
 }
 .cal-day:hover { border-color: var(--outline); }
 .cal-day.today .cal-n { background: var(--primary); color: var(--on-primary); }
@@ -1138,8 +1142,11 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .row .details :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 .row.dragging {
   z-index: 6; cursor: grabbing; background: var(--surface); border-radius: 10px; will-change: transform;
-  box-shadow: var(--shadow-2), 0 0 0 1.5px var(--primary);
+  box-shadow: var(--shadow-2), 0 0 0 1.5px var(--primary); scale: 1.02;
+  transition: scale var(--t-fast) var(--e-out), box-shadow var(--t-fast) linear;
 }
+/* al rilascio la riga torna giù con la molla */
+.rows > .row { transition: scale var(--t-move) var(--e-spring); }
 .is-dragging, .is-dragging * { cursor: grabbing; }
 
 /* Voci extra di un movimento (tag, nota, duplica…) e matita di modifica */
@@ -1280,7 +1287,7 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 /* ---------- Riquadro di riepilogo verde acqua (STILE.md): sempre i colori --hero-* ---------- */
 .hero-box { background: var(--hero); color: var(--hero-text); border-radius: var(--r-l); padding: 1.3rem 1.4rem; margin-bottom: 1rem; }
 .hero-box .hb-label { color: var(--hero-text-2); font-size: .95rem; margin: 0; }
-.hero-box .hb-num { font: 700 2rem/1.1 var(--font-title); letter-spacing: -0.02em; margin: .2rem 0 .4rem; }
+.hero-box .hb-num { font: 700 2rem/1.1 var(--font-title); letter-spacing: -0.02em; margin: .2rem 0 .4rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 900px) { .hero-box .hb-num { font-size: 2.5rem; } }
 .hero-box .hb-in { color: var(--hero-in); }
 .hero-box .hb-out { color: var(--hero-out); }
@@ -1289,9 +1296,8 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 
 /* ---------- Gruppi espandibili (gruppi.js; STILE.md, "Gruppi espandibili") ---------- */
 /* Chiuso: riquadro --surface con capsula, titolo, totale, contatore e anteprima. Aperto: fondo tonale e righe a blocchi. */
-.gruppo { background: var(--surface); color: var(--text); border-radius: var(--r-l); margin-bottom: 1rem; overflow: hidden; transition: background-color .25s; }
+.gruppo { background: var(--surface); color: var(--text); border-radius: var(--r-l); margin-bottom: 1rem; overflow: hidden; transition: background-color var(--t-fast) linear; }
 .gruppo.multi.aperto { background: var(--surface-2); }
-.gruppo.gr-anim { transition: height .42s var(--spring), background-color .25s; }
 .gr-head {
   display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 64px; padding: .8rem 1rem .5rem 1.1rem; margin: 0;
   font: inherit; color: var(--text); background: none; border: 0; text-align: left;
@@ -1303,11 +1309,11 @@ button.gr-head { cursor: pointer; }
 .gr-tot.out { color: var(--out); }
 .gr-count {
   margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; padding: 0 .7rem 0 1rem; border-radius: var(--r-pill);
-  background: var(--surface-2); font-weight: 750; font-variant-numeric: tabular-nums; flex: none; transition: background-color .25s;
+  background: var(--surface-2); font-weight: 750; font-variant-numeric: tabular-nums; flex: none; transition: background-color var(--t-fast) linear;
 }
 .gruppo.aperto > .gr-head .gr-count { background: transparent; }
-.gr-chev { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--spring); }
-.gruppo.aperto > .gr-head .gr-chev { transform: rotate(180deg); }
+.gr-chev { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-move) var(--e-out); }
+.gruppo.aperto > .gr-head .gr-chev { transform: rotate(180deg); transition-duration: var(--t-spring); transition-timing-function: var(--e-spring); }
 button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; border-radius: var(--r-l); }
 .gr-prev { display: grid; gap: .3rem; padding: .1rem 1.1rem 1.1rem; cursor: pointer; }
 .gr-pr { display: flex; align-items: baseline; gap: .55rem; min-width: 0; }
@@ -1324,7 +1330,7 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gr-vuoto { padding: 0 1.1rem; margin: 0 0 .4rem; }
 .gr-foot { padding: 0 .5rem .2rem; }
 .gruppo .gr-foot .add-row { margin: .6rem .5rem 1rem; }
-.gruppo.multi.aperto > .gr-foot .add-row { background: var(--surface); }
+.gruppo.multi.aperto > .gr-ap > .gr-in > .gr-foot .add-row { background: var(--surface); }
 .gruppo:not(.multi) .gr-body { padding-bottom: .5rem; }
 /* Le righe complete, ciascuna un blocco --surface separato di 2 px */
 .gruppo .rows { display: grid; gap: 2px; border-radius: var(--r-m); overflow: hidden; }
@@ -1333,7 +1339,6 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gruppo .rows > .row.open { background: color-mix(in srgb, var(--text) 5%, var(--surface)); }
 .gruppo:not(.multi) .rows > .row { background: var(--surface); }
 /* Righe in cascata all'apertura (30 ms l'una dall'altra) */
-.gr-entra { animation: gr-entra .35s var(--spring) both; animation-delay: calc(var(--i, 0) * 30ms); }
 @keyframes gr-entra { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- Pagina Mese: gruppi ---------- */
@@ -1345,7 +1350,7 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gruppo .bud-legend { padding: .7rem .6rem 0; margin: 0; }
 a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 /* Un gruppo che finisce con le righe (senza un pulsante in fondo) lascia un po' di spazio prima del bordo */
-.gruppo > .gr-body:last-child { padding-bottom: .5rem; }
+:is(.gruppo, .gr-in) > .gr-body:last-child { padding-bottom: .5rem; }
 .cal-hint { margin: 0 .3rem 1rem; }
 
 /* ---------- Riepilogo ---------- */
@@ -1429,7 +1434,7 @@ a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Gruppi di elementi conclusi (rate concluse, ricorrenze terminate): tutto il gruppo attenuato;
    le righe dentro non si attenuano una seconda volta */
-.gruppo.gr-attenuato { opacity: .62; transition: opacity .2s; }
+.gruppo.gr-attenuato { opacity: .62; transition: opacity var(--t-fast) linear; }
 .gruppo.gr-attenuato:hover, .gruppo.gr-attenuato:focus-within { opacity: .85; }
 .gr-attenuato .ric.done, .gr-attenuato .piano.done { opacity: 1; }
 
@@ -1442,6 +1447,70 @@ a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 @keyframes pagina-su { from { opacity: 0; transform: translateY(8px); } }
 @keyframes pagina-avanti { from { opacity: 0; transform: translateX(24px); } }
 @keyframes pagina-indietro { from { opacity: 0; transform: translateX(-24px); } }
+
+/* Pannello del giorno del calendario (ui.ingresso, dal tocco su un giorno): il contenuto nuovo entra in dissolvenza;
+   cambio di vista (Elenco/Calendario, Separate/Insieme): il corpo della pagina entra come una pagina */
+#mese-body.entra { animation: pagina-su var(--t-move) var(--e-out) both; }
+#cal-panel.entra { animation: dissolvi var(--t-fast) linear both; }
+@keyframes dissolvi { from { opacity: 0; } }
+@keyframes cresce-su { from { transform: scaleY(0); } }
+@keyframes cresce-dx { from { transform: scaleX(0); } }
+
+/* Riquadro di riepilogo: entrando nella pagina le capsule crescono dalla base (entrate, uscite, saldo, a
+   --t-stagger × 2 l'una dall'altra); il saldo conta in JavaScript (ui.contaImporti) e il suo colore, come la tinta
+   della terza capsula, cambia in dissolvenza alla fine del conteggio */
+.mh-caps i { transform-origin: 50% 100%; transition: background-color var(--t-fast) linear; }
+.hero-box .hb-num { transition: color var(--t-fast) linear; }
+#view.entra .mh-caps i { animation: cresce-su var(--t-lively) var(--e-lively) both; }
+#view.entra .mh-caps i:nth-child(2) { animation-delay: calc(var(--t-stagger) * 2); }
+#view.entra .mh-caps i:nth-child(3) { animation-delay: calc(var(--t-stagger) * 4); }
+
+/* Capsula del significato di gruppi e avvisi: cresce dalla base insieme al suo riquadro */
+#view.entra .gr-head > .cap, #view.entra .alert::before { transform-origin: 50% 100%; animation: cresce-su var(--t-lively) var(--e-lively) both; }
+
+/* Avvisi: entrano dall'alto di 8 px in dissolvenza, in cascata */
+#view.entra #alerts > .gruppo, #view.entra .alerts-grid > .alert { animation: avviso-entra var(--t-move) var(--e-out) both; }
+#view.entra .alerts-grid > .alert:nth-child(2) { animation-delay: var(--t-stagger); }
+#view.entra .alerts-grid > .alert:nth-child(3) { animation-delay: calc(var(--t-stagger) * 2); }
+#view.entra .alerts-grid > .alert:nth-child(n+4) { animation-delay: calc(var(--t-stagger) * 3); }
+@keyframes avviso-entra { from { opacity: 0; transform: translateY(-8px); } }
+
+/* Barre dei budget: il riempimento cresce da sinistra a molla viva; la parte oltre il limite (tratteggiata) si
+   disegna dopo, la tacca del limite e il segno del periodo compaiono alla fine. Dopo una modifica le barre passano
+   dalla larghezza e dal colore di prima (budgetui.animaBarre). */
+.bud-fill, .bud-extra { transform-origin: 0 50%; }
+#view.entra .bud-fill { animation: cresce-dx var(--t-lively) var(--e-lively) both; }
+#view.entra .bud-extra { animation: cresce-dx var(--t-move) var(--e-out) var(--t-lively) both; }
+#view.entra :is(.bud-limit, .bud-mark) { animation: dissolvi var(--t-fast) linear var(--t-lively) both; }
+
+/* Schede riempite (fondi con un target, rate, debiti con rimborsi): la parte piena cresce da zero entrando */
+#view.entra .riempi { animation: riempi-cresce var(--t-lively) var(--e-lively) both; }
+
+/* Righe dei movimenti (view-mese.js, renderBody): dopo un'aggiunta il fondo lampeggia una volta in --surface-2,
+   dopo una modifica in una tinta del verde acqua; arrivando da un link un contorno --primary di 2 px compare e
+   svanisce due volte (--t-highlight in tutto) */
+.row.lampo-nuovo { animation: lampo-nuovo var(--t-spring) linear; }
+.lampo { animation: lampo var(--t-move) linear; }
+.row.evidenzia { animation: evidenzia var(--t-highlight) linear; }
+@keyframes lampo-nuovo { from { background-color: var(--surface-2); } }
+/* un velo interno, così lampeggiano anche le schede riempite, il cui fondo è un gradiente */
+@keyframes lampo { from { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--primary) 16%, transparent); } }
+@keyframes evidenzia {
+  0%, 50%, 100% { box-shadow: inset 0 0 0 2px transparent; }
+  25%, 75% { box-shadow: inset 0 0 0 2px var(--primary); }
+}
+
+/* Calendario: entrando nel mese (o nella vista) le caselle compaiono riga per riga, a --t-stagger l'una dall'altra;
+   il colore delle caselle entra dopo la griglia, così si vede prima la struttura e poi i saldi; il cerchio di oggi
+   scala da 0,6. Il contorno del giorno scelto compare in dissolvenza (transizione su .cal-day). */
+:is(#view, #mese-body).entra .cal-day { animation: dissolvi var(--t-move) linear both; animation-delay: calc(var(--r, 0) * var(--t-stagger)); }
+:is(#view, #mese-body).entra .cal-day.tinta {
+  animation: dissolvi var(--t-move) linear both, cal-tinta var(--t-move) linear both;
+  animation-delay: calc(var(--r, 0) * var(--t-stagger)), calc(var(--r, 0) * var(--t-stagger) + var(--t-move));
+}
+@keyframes cal-tinta { from { background-color: var(--surface-2); } }
+:is(#view, #mese-body).entra .cal-day.today .cal-n { animation: oggi var(--t-move) var(--e-spring) both; animation-delay: calc(var(--r, 0) * var(--t-stagger)); }
+@keyframes oggi { from { transform: scale(.6); } }
 
 /* Apertura in altezza (ui.apriChiudi): durante l'animazione il contenitore diventa una griglia con una sola riga,
    che passa da 0fr a 1fr; il suo unico figlio non ha padding verticale e viene tagliato. A riposo il contenitore

@@ -63,6 +63,12 @@ Nei componenti si usano solo queste variabili: nessuna durata o curva scritta a 
 - `flip(contenitore, cambia, { sel, chiave, entra, esce })`: tecnica FLIP per le liste che cambiano ordine, perdono o guadagnano una riga, anche quando `cambia()` ridisegna tutto con `innerHTML`.
 - `conta(el, da, a, formato, { durata, fine })`: conteggio degli importi principali, con il segno che cambia solo alla fine.
 - `apriChiudi(box, aperto)`: apertura e chiusura in altezza con `grid-template-rows` (classe `.apri` in `style.css`); il contenitore ha un solo figlio senza padding verticale e, chiuso, l'attributo `hidden`.
+- `importoPrincipale(el, chiave, valore, formato, { colore, segno })` e `contaImporti(box)`: gli importi principali dei riquadri (elementi con `data-conta`, `data-val` e, per un saldo, `data-fmt="segno"`) contano da zero quando la pagina entra (`.entra`) e dal valore di prima dopo una modifica; `nuovaPagina()` (in `route()`) li dimentica a ogni cambio di pagina.
+- `lampo(el, classe)` e `lampeggia(box, selettore)`: lampeggio una tantum fatto in CSS (`.lampo`, `.lampo-nuovo`, `.evidenzia`) sull'elemento aggiunto, modificato o raggiunto da un link.
+- `scuoti(el)` ed `errore(campo, messaggio)`: il campo con un errore di compilazione si scuote (con il toast del messaggio).
+- `avviaControlli()`: indicatore che scorre nei gruppi collegati (`.seg` e `[data-scorre]`) e segno degli interruttori; agganciato una volta in `main.js`.
+- In `gruppi.js` anteprima e righe complete di un gruppo stanno in due contenitori (`.gr-pv`, `.gr-ap`) aperti e chiusi con `apriChiudi`; in `budgetui.js` `fotografaBarre` e `animaBarre` fanno passare le barre dei budget dalla larghezza e dal colore di prima.
+- In `view-mese.js` `renderBody(id, come)` sa perché ridisegna (`nuovo`, `modifica`, `link`) e anima di conseguenza; senza `come` (cambio di vista, ricerca, ridisegno automatico) non anima le righe.
 - Con il movimento ridotto il CSS spegne tutte le animazioni; la classe `.rm-dissolvenza` tiene una dissolvenza di `--t-reduced` dove serve.
 
 ## Regole tecniche

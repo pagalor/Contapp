@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { fmt, fmtEur, fmtSigned, saldoCls } from './expr.js';
-import { esc, $, $$, toast, confirmBox, promptBox, debounce } from './ui.js';
+import { esc, $, $$, toast, confirmBox, promptBox, debounce, anima, flip, lampo, ingresso, fineIngresso, apriChiudi, contaImporti, animazioniAttive, cascata } from './ui.js';
 import { catBars, toggleCat, setPieOpen } from './catstats.js';
 import * as B from './budgetui.js';
 import * as G from './gruppi.js';
@@ -72,7 +72,7 @@ export function render(el, { y, m, q = '', highlight } = {}) {
   bindHead();
   bindBudgets($('#budget-box', root));
   bindBody($('#mese-body', root)); // una sola volta per pagina: renderBody cambia solo il contenuto
-  renderBody(highlight);
+  renderBody(highlight, highlight ? 'link' : undefined);
 }
 
 const LENTE = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -106,18 +106,59 @@ function bindHead() {
   root.querySelector('.toolbar .seg').addEventListener('click', (e) => {
     const b = e.target.closest('[data-mode]');
     if (!b) return;
+    if (b.getAttribute('aria-pressed') === 'true') return;
     setMode(b.dataset.mode);
     $$('.toolbar [data-mode]', root).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     renderBody();
+    ingresso($('#mese-body', root), 'su'); // cambio di vista (ANIMAZIONI.md, "Cambio di pagina")
   });
   const q = $('#q', root);
   q.addEventListener('input', debounce(() => { state.q = q.value.trim(); renderBody(); }, 180));
 }
 
 // ---------------------------------------------------------------- corpo
-export function renderBody(highlight) {
+// come: il motivo del ridisegno, quando è un'azione dell'utente nella pagina (ANIMAZIONI.md, "Righe e liste"):
+// 'nuovo' (movimento aggiunto, duplicato o ripristinato con «Annulla»: entra scalando e il fondo lampeggia),
+// 'modifica' (movimento modificato, spostato o eliminato, trasferimento, reintegro: le righe scorrono al nuovo posto,
+// quelle sparite svaniscono e la riga modificata lampeggia), 'link' (arrivo da un link: il gruppo si apre, la pagina
+// scorre fino alla riga e un contorno la evidenzia). Senza come il ridisegno non si anima (cambio di vista, ricerca,
+// ridisegno automatico dopo la sincronizzazione).
+export function renderBody(highlight, come) {
   const body = $('#mese-body', root);
   if (!body) return;
+  if (come !== 'nuovo' && come !== 'modifica') { disegna(highlight); evidenzia(highlight, come); return; }
+  fineIngresso(root);
+  const nuovo = (el) => {
+    if (el.matches('.row')) {
+      if (el.dataset.id !== highlight) return;
+      anima(el, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { durata: '--t-spring', curva: '--e-spring' });
+    } else anima(el, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { durata: '--t-move', curva: '--e-out' });
+  };
+  flip($('.mese', root), () => disegna(highlight), {
+    sel: '[data-id], [data-gruppo], [data-flip]', chiave: (el) => el.dataset.id || 'g:' + (el.dataset.gruppo || el.dataset.flip),
+    esce: true, entra: nuovo,
+  });
+  evidenzia(highlight, come);
+}
+
+// Porta in vista il movimento evidenziato e lo segnala: lampeggio del fondo dopo un'aggiunta o una modifica,
+// contorno che compare e svanisce due volte (--t-highlight) arrivando da un link
+function evidenzia(id, come) {
+  if (!id) return;
+  const row = $('#mese-body', root)?.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
+  if (!row) return;
+  const liscio = animazioniAttive() ? 'smooth' : 'auto';
+  if (come === 'nuovo' || come === 'modifica') {
+    row.scrollIntoView({ block: 'nearest', behavior: liscio });
+    lampo(row, come === 'nuovo' ? 'lampo-nuovo' : 'lampo');
+    return;
+  }
+  row.scrollIntoView({ block: 'center', behavior: liscio });
+  lampo(row, 'evidenzia');
+}
+
+function disegna(highlight) {
+  const body = $('#mese-body', root);
   renderAlerts();
   if (state.q.length >= 2) { renderSearch(body); updateSums(); return; }
   if (mode() === 'cal') { renderCalendar(body); updateSums(); return; }
@@ -140,10 +181,6 @@ export function renderBody(highlight) {
     ${unico ? ledger('all', 'Movimenti', list) : ledger('in', 'Entrate', list.filter((r) => r.data.tipo === 'in')) + ledger('out', 'Uscite', list.filter((r) => r.data.tipo === 'out'))}
     ${footerHTML()}`;
   updateSums();
-  if (highlight) {
-    const row = body.querySelector(`[data-id="${CSS.escape(highlight)}"]`);
-    if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1800); }
-  }
 }
 
 // In fondo sia all'elenco sia al calendario: trasferimenti e categorie del mese
@@ -163,13 +200,13 @@ function renderAlerts() {
   let html = '';
   const voci = []; // anteprima del gruppo chiuso: una riga per fondo, rata o segnalazione
   if (sotto.length) {
-    html += `<div class="alert sotto"><span>${sotto.length === 1 ? 'Sotto il target' : sotto.length + ' fondi sotto il target'}:</span>
+    html += `<div class="alert sotto" data-flip="avv-sotto"><span>${sotto.length === 1 ? 'Sotto il target' : sotto.length + ' fondi sotto il target'}:</span>
       <span class="alert-items">${sotto.map((s) => `<button class="pill" data-reint="${s.c.id}" data-val="${s.manca}"
         title="Reintegra ${esc(s.c.data.nome)}">${esc(s.c.data.nome)} <b>−${fmt(s.manca)}</b></button>`).join('')}</span></div>`;
     for (const x of sotto) voci.push({ desc: x.c.data.nome, det: 'sotto il target', amt: '−' + fmt(x.manca), cls: 'neg' });
   }
   if (oltre.length) {
-    html += `<div class="alert oltre"><span>${oltre.length === 1 ? 'Oltre il target' : oltre.length + ' fondi oltre il target'}:</span>
+    html += `<div class="alert oltre" data-flip="avv-oltre"><span>${oltre.length === 1 ? 'Oltre il target' : oltre.length + ' fondi oltre il target'}:</span>
       <span class="alert-items">${oltre.map((s) => `<button class="pill" data-sposta="${s.c.id}" data-val="${s.extra}"
         title="Sposta l'eccedenza di ${esc(s.c.data.nome)}">${esc(s.c.data.nome)} <b>+${fmt(s.extra)}</b></button>`).join('')}</span></div>`;
     for (const x of oltre) voci.push({ desc: x.c.data.nome, det: 'oltre il target', amt: '+' + fmt(x.extra), cls: 'pos' });
@@ -178,13 +215,13 @@ function renderAlerts() {
   if (rate.length) {
     const oggi = M.todayIso();
     const quando = (iso) => (iso === oggi ? 'oggi' : new Date(iso + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }));
-    html += `<div class="alert rate-alert"><span>${rate.length === 1 ? 'Una rata in scadenza' : rate.length + ' rate in scadenza'} nei prossimi 7 giorni:</span>
+    html += `<div class="alert rate-alert" data-flip="avv-rate"><span>${rate.length === 1 ? 'Una rata in scadenza' : rate.length + ' rate in scadenza'} nei prossimi 7 giorni:</span>
       <span class="alert-items">${rate.map((x) => `<a class="pill" href="#rate" title="${esc(x.p.data.desc || '')}, rata ${x.n} di ${M.nRateOf(x.p)}">${esc(x.p.data.desc || 'Rata')}
         <b>${fmt(x.val)}</b> <small>${quando(x.date)}</small></a>`).join('')}</span></div>`;
     for (const x of rate) voci.push({ desc: x.p.data.desc || 'Rata', det: 'rata ' + quando(x.date), amt: fmt(x.val), cls: 'out' });
   }
   if (senza.length && state.q.length < 2) {
-    html += `<div class="alert"><span>${senza.length === 1 ? 'Un movimento' : senza.length + ' movimenti'} di questo mese non ${senza.length === 1 ? 'indica' : 'indicano'} il fondo:
+    html += `<div class="alert" data-flip="avv-senza"><span>${senza.length === 1 ? 'Un movimento' : senza.length + ' movimenti'} di questo mese non ${senza.length === 1 ? 'indica' : 'indicano'} il fondo:
       scegli da dove sono passati i soldi per tenere aggiornato il patrimonio.</span></div>`;
     voci.push({ desc: senza.length === 1 ? 'Un movimento' : `${senza.length} movimenti`, det: 'senza il fondo indicato' });
   }
@@ -193,9 +230,9 @@ function renderAlerts() {
   box.innerHTML = html;
   // Sotto il target: trasferimento verso il fondo (reintegra); oltre il target: trasferimento dal fondo (sposta l'eccedenza)
   $$('[data-reint]', box).forEach((b) => b.addEventListener('click', () =>
-    transferDialog({ a: b.dataset.reint, val: Number(b.dataset.val), onDone: () => renderBody() })));
+    transferDialog({ a: b.dataset.reint, val: Number(b.dataset.val), onDone: () => renderBody(undefined, 'modifica') })));
   $$('[data-sposta]', box).forEach((b) => b.addEventListener('click', () =>
-    transferDialog({ da: b.dataset.sposta, val: Number(b.dataset.val), onDone: () => renderBody() })));
+    transferDialog({ da: b.dataset.sposta, val: Number(b.dataset.val), onDone: () => renderBody(undefined, 'modifica') })));
 }
 
 // Riga d'anteprima di un gruppo chiuso: descrizione, "giorno mese, categoria, fondo", importo senza segno
@@ -261,15 +298,15 @@ function rowHTML(r, { nodate = false, open = false } = {}) {
     <div class="row t-${d.tipo}${nodate ? ' nodate' : ''}${flags}${open ? ' open' : ''}" data-id="${r.id}" tabindex="0" aria-expanded="${open}">
       <span class="c-ico">${catIco(cat)}</span>
       ${nodate ? '' : `<span class="c-day">${d.d ?? '–'}</span>`}
-      <span class="c-amt"${d.espr ? ` title="${esc(d.espr)}"` : ''}>${fmt(d.val)}</span>
-      <span class="c-desc${d.desc ? '' : ' empty'}">${esc(d.desc || 'Senza descrizione')}</span>
+      <span class="c-amt"${d.espr ? ` title="${esc(d.espr)}"` : ''}><span class="c-txt">${fmt(d.val)}</span></span>
+      <span class="c-desc${d.desc ? '' : ' empty'}"><span class="c-txt">${esc(d.desc || 'Senza descrizione')}</span></span>
       <span class="c-cat">${catIco(cat)}<span class="c-lbl">${esc(cat ? cat.data.nome : '(categoria eliminata)')}${M.subOf(r) ? `<small class="c-sub"> · ${esc(M.subOf(r).data.nome)}</small>` : ''}</span></span>
       <span class="c-acc"><span class="c-lbl">${esc(fondo)}</span></span>
       <span class="c-info">${info}</span>
       <button class="c-more" data-act="edit" aria-label="Modifica" title="Modifica">${PENCIL}</button>
       <button class="c-exp" data-act="exp" aria-label="Voci extra" aria-expanded="${open}" title="Voci extra">${CHEV}</button>
       <div class="tagline">${tagLine(d)}</div>
-      <div class="details"${open ? '' : ' hidden'}>${open ? detailsHTML(r) : ''}</div>
+      <div class="details"${open ? '' : ' hidden'}><div class="det-in">${open ? detailsHTML(r) : ''}</div></div>
     </div>`;
 }
 
@@ -289,21 +326,28 @@ function detailsHTML(r) {
     </div>`;
 }
 
+// Ridisegna una riga; i tag aggiunti scalano da 0,8, quelli tolti si stringono e gli altri scorrono (--t-fast)
 function replaceRow(id, open = false) {
   const old = root.querySelector(`.row[data-id="${CSS.escape(id)}"]`);
   const r = store.get(id);
   if (!old || !r || !old.parentNode) return;
   const nodate = old.classList.contains('nodate');
-  old.outerHTML = rowHTML(r, { nodate, open });
+  flip(old.parentNode, () => { old.outerHTML = rowHTML(r, { nodate, open }); }, {
+    sel: `.row[data-id="${CSS.escape(id)}"] .tags-edit .tag[data-tag]`, chiave: (el) => el.dataset.tag, durata: '--t-fast', esce: true,
+    entra: (el) => anima(el, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { durata: '--t-fast', curva: '--e-spring' }),
+  });
   if (nodate) { if (open) openCal.add(id); else openCal.delete(id); }
 }
 
-// Mostra o nasconde le voci extra (tag, nota, duplica…) di un movimento
-function toggleDetails(row, force) {
+// Mostra o nasconde le voci extra (tag, nota, duplica…) di un movimento: si aprono in altezza sotto la riga
+// (--t-move a molla) e la freccia ruota. subito: senza animazione (per esempio prima di trascinare la riga).
+function toggleDetails(row, force, subito = false) {
   const det = $('.details', row);
-  const open = force ?? det.hidden;
-  if (open) det.innerHTML = detailsHTML(store.get(row.dataset.id));
-  det.hidden = !open;
+  const open = force ?? !row.classList.contains('open');
+  if (open === row.classList.contains('open') && det.hidden === !open) return;
+  if (open) $('.det-in', det).innerHTML = detailsHTML(store.get(row.dataset.id));
+  if (subito) det.hidden = !open;
+  else apriChiudi(det, open, open ? { durata: '--t-move', curva: '--e-spring' } : {});
   row.setAttribute('aria-expanded', String(open));
   row.querySelector('.c-exp')?.setAttribute('aria-expanded', String(open));
   row.classList.toggle('open', open);
@@ -337,6 +381,7 @@ function renderBudgets() {
   if (!box) return;
   const list = state.q.length >= 2 ? [] : M.budgetsStato(state.y, state.m);
   if (!list.length) { box.innerHTML = ''; return; }
+  const prima = B.fotografaBarre(box);
   const aperto = (s) => budOpen.has(s.b.id);
   const avviso = (s) => s.stato === 'ritmo' || s.stato === 'vicino' || s.stato === 'sforato';
   box.innerHTML = G.gruppoHTML({
@@ -346,6 +391,7 @@ function renderBudgets() {
       ${list.some((s) => s.inCorso) ? '<p class="bud-legend muted">Il segno sulla barra indica a che punto è il periodo.</p>' : ''}`,
     piede: '<a class="add-row" href="#budget">Gestisci</a>',
   });
+  B.animaBarre(box, prima);
 }
 
 function bindBudgets(box) {
@@ -372,13 +418,21 @@ function updateSums() {
   if (hero) {
     const max = Math.max(s.tin, s.tout, Math.abs(s.saldo)) || 1;
     const h = (v) => Math.max(0, Math.abs(v) / max * 100).toFixed(1);
+    // Il saldo conta (ui.contaImporti): da zero entrando nel mese, dal valore di prima dopo una modifica. Le capsule
+    // crescono dalla base entrando (CSS, sotto .entra) e, dopo una modifica, passano dall'altezza di prima alla nuova.
+    const prima = [...hero.querySelectorAll('.mh-caps i')].map((c) => c.getBoundingClientRect().height);
     hero.innerHTML = `
       <div class="mh-text">
         <p class="hb-label">Saldo del mese</p>
-        <p class="hb-num ${s.saldo > 0.004 ? 'hb-pos' : s.saldo < -0.004 ? 'hb-neg' : ''}">${fmtSigned(s.saldo)}</p>
+        <p class="hb-num" data-conta="mese" data-fmt="segno" data-val="${s.saldo}">${fmtSigned(s.saldo)}</p>
         <p class="mh-io"><span><i class="cap in"></i><span class="sr">Entrate </span>${fmtEur(s.tin)}</span><span><i class="cap out"></i><span class="sr">Uscite </span>${fmtEur(s.tout)}</span></p>
       </div>
       <div class="mh-caps" aria-hidden="true"><i class="in" style="--h:${h(s.tin)}%"></i><i class="out" style="--h:${h(s.tout)}%"></i><i class="${s.saldo < 0 ? 'neg' : 'pos'}" style="--h:${h(s.saldo)}%"></i></div>`;
+    contaImporti(hero);
+    if (prima.length) hero.querySelectorAll('.mh-caps i').forEach((c, i) => {
+      const h1 = c.getBoundingClientRect().height;
+      if (h1 && Math.abs(prima[i] - h1) > 0.5) anima(c, [{ transform: `scaleY(${prima[i] / h1})` }, { transform: 'none' }], { durata: '--t-move', curva: '--e-spring' });
+    });
   }
   for (const [t, v] of [['in', s.tin], ['out', s.tout]]) {
     const e = root.querySelector(`#gr-mese-${t} [data-gr-tot]`);
@@ -411,17 +465,20 @@ function bindBody(body) {
     const cb = e.target.closest('.catbar');
     if (cb) { toggleCat(cb, cb.closest('.search-res') ? searchList : M.movsOf(state.y, state.m)); return; }
     const lay = e.target.closest('[data-layout]');
-    if (lay) { setLayout(lay.dataset.layout); renderBody(); return; }
+    if (lay) {
+      if (lay.getAttribute('aria-pressed') === 'true') return;
+      setLayout(lay.dataset.layout); renderBody(); ingresso(body, 'su'); return;
+    }
     const add = e.target.closest('[data-add]');
     if (add) { addRow(add.dataset.add); return; }
     if (e.target.closest('[data-addtr]')) {
       const t = today();
       const date = state.y === t.y && state.m === t.m ? M.todayIso() : M.isoOf(state.y, state.m, 1);
-      transferDialog({ date, onDone: () => renderBody() });
+      transferDialog({ date, onDone: () => renderBody(undefined, 'modifica') });
       return;
     }
     const tr = e.target.closest('[data-trasf]');
-    if (tr) { transferDialog({ rec: store.get(tr.dataset.trasf), onDone: () => renderBody() }); return; }
+    if (tr) { transferDialog({ rec: store.get(tr.dataset.trasf), onDone: () => renderBody(undefined, 'modifica') }); return; }
     const rmtag = e.target.closest('[data-rmtag]');
     if (rmtag) {
       const row = rmtag.closest(ROW); const r = rec(row);
@@ -441,18 +498,18 @@ function bindBody(body) {
       movDialog({
         rec: r, sceltaTipo: sceglieTipo(),
         onDone: (id, data) => {
-          if (!data || (data.y === state.y && data.m === state.m)) { renderBody(id ?? undefined); return; }
-          renderBody();
+          if (!data || (data.y === state.y && data.m === state.m)) { renderBody(id ?? undefined, 'modifica'); return; }
+          renderBody(undefined, 'modifica');
           toast(`Spostato in ${M.MESI[data.m - 1]} ${data.y}`, { action: 'Vai', onAction: () => { location.hash = `#mese/${ymHash(data.y, data.m)}/${id}`; } });
         },
       });
     }
     if (act === 'split' && r) splitEditor(r, () => { replaceRow(r.id); renderAlerts(); });
-    if (act === 'ric' && r) ricDialog({ seed: ricSeedFromMov(r), onDone: () => renderBody() });
+    if (act === 'ric' && r) ricDialog({ seed: ricSeedFromMov(r), onDone: () => renderBody(undefined, 'modifica') });
     if (act === 'dup' && r) {
       const id = store.newId();
       store.save('mov', id, { ...M.copiaMov(r.data), ord: Date.now() }); // la copia è un movimento normale, non una scadenza
-      renderBody(id);
+      renderBody(id, 'nuovo');
       toast('Movimento duplicato');
     }
     if (act === 'del' && r) {
@@ -460,8 +517,8 @@ function bindBody(body) {
       if (!ok) return;
       const backup = { ...r.data };
       store.remove(r.id);
-      renderBody();
-      toast('Movimento eliminato', { action: 'Annulla', onAction: () => { store.save('mov', r.id, backup); renderBody(r.id); } });
+      renderBody(undefined, 'modifica');
+      toast('Movimento eliminato', { action: 'Annulla', onAction: () => { store.save('mov', r.id, backup); renderBody(r.id, 'nuovo'); } });
     }
   });
 
@@ -529,8 +586,11 @@ function dragEnd(commit) {
   cancelAnimationFrame(dg.raf);
   if (!dg.active) return;
   const { row } = dg;
+  const da = row.getBoundingClientRect().top;
   row.classList.remove('dragging');
   row.style.transform = '';
+  const dy = da - row.getBoundingClientRect().top;
+  if (Math.abs(dy) > 0.5) anima(row, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { durata: '--t-move', curva: '--e-spring' });
   root?.classList.remove('is-dragging');
   dragClick = true;
   setTimeout(() => { dragClick = false; }, 60);
@@ -562,11 +622,20 @@ function dragMove(e) {
   dg.cy = e.clientY;
   // Il movimento segue il dito; se ha passato metà di un altro movimento del gruppo, ne prende il posto
   const others = dg.group.filter((el) => el !== row);
-  const next = others.find((el) => { const b = el.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
-  if (next) { if (row.nextElementSibling !== next) next.before(row); }
-  else if (others.length && row.previousElementSibling !== others[others.length - 1]) others[others.length - 1].after(row);
+  // la metà di un'altra riga si misura senza lo spostamento in corso (FLIP), cioè al suo posto d'arrivo
+  const meta = (el) => { const b = el.getBoundingClientRect(); return b.top - spostamento(el) + b.height / 2; };
+  const next = others.find((el) => e.clientY < meta(el));
+  const sposta = (fn) => flip(row.parentNode, fn, { sel: '.row:not(.dragging)', durata: '--t-move', curva: '--e-out' });
+  if (next) { if (row.nextElementSibling !== next) sposta(() => next.before(row)); }
+  else if (others.length && row.previousElementSibling !== others[others.length - 1]) sposta(() => others[others.length - 1].after(row));
   row.style.transform = '';
   row.style.transform = `translateY(${e.clientY - dg.grab - row.getBoundingClientRect().top}px)`;
+}
+
+// Spostamento verticale ancora in corso di una riga che sta scorrendo al suo posto (animazione FLIP)
+function spostamento(el) {
+  const t = getComputedStyle(el).transform;
+  return t && t !== 'none' ? new DOMMatrixReadOnly(t).m42 : 0;
 }
 
 // Vicino al bordo dello schermo la pagina scorre da sola, mentre si trascina
@@ -595,7 +664,7 @@ function bindDrag(body) {
       if (!dg || !dg.row.isConnected) return;
       dg.active = true;
       const open = dg.row.classList.contains('open');
-      if (open) toggleDetails(dg.row, false); // una riga aperta è alta: la si chiude per trascinarla
+      if (open) toggleDetails(dg.row, false, true); // una riga aperta è alta: la si chiude per trascinarla
       dg.grab = dg.y - dg.row.getBoundingClientRect().top;
       dg.row.classList.add('dragging');
       root.classList.add('is-dragging');
@@ -642,8 +711,8 @@ function addRow(tipo, day, sceltaTipo = sceglieTipo()) {
   movDialog({
     tipo, sceltaTipo, y: state.y, m: state.m, d: day ?? (state.y === t.y && state.m === t.m ? t.d : null),
     onDone: (id, data) => {
-      if (!data || (data.y === state.y && data.m === state.m)) { renderBody(id ?? undefined); return; }
-      renderBody();
+      if (!data || (data.y === state.y && data.m === state.m)) { renderBody(id ?? undefined, 'nuovo'); return; }
+      renderBody(undefined, 'modifica');
       toast(`Aggiunto in ${M.MESI[data.m - 1]} ${data.y}`, { action: 'Vai', onAction: () => { location.hash = `#mese/${ymHash(data.y, data.m)}/${id}`; } });
     },
   });
@@ -737,7 +806,9 @@ function renderCalendar(body) {
     // Sfondo: una delle cinque tinte verdi (saldo del giorno positivo) o rosse (negativo), più intensa quanto più è grande
     const sal = Math.round((o.tin - o.tout) * 100) / 100;
     const liv = sal ? Math.min(5, Math.max(1, Math.ceil(Math.sqrt(Math.abs(sal) / max) * 5))) : 0;
-    cells += `<button class="cal-day${isNow && d === t.d ? ' today' : ''}${d === selDay ? ' sel' : ''}" data-day="${d}"${liv ? ` style="--cal:var(--cal-${sal > 0 ? 'in' : 'out'}-${liv})"` : ''}>
+    // --r: riga della griglia, per la comparsa delle caselle riga per riga (CSS, sotto .entra)
+    const riga = Math.floor((first + d - 1) / 7);
+    cells += `<button class="cal-day${isNow && d === t.d ? ' today' : ''}${d === selDay ? ' sel' : ''}${liv ? ' tinta' : ''}" data-day="${d}" style="--r:${riga}${liv ? `;--cal:var(--cal-${sal > 0 ? 'in' : 'out'}-${liv})` : ''}">
       <span class="cal-n">${d}</span>
       ${o.tin ? `<span class="cal-in">${calAmt('+', o.tin)}</span>` : ''}
       ${o.tout ? `<span class="cal-out">${calAmt('−', o.tout)}</span>` : ''}
@@ -757,9 +828,11 @@ function renderCalendar(body) {
   body.querySelector('.cal-grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-day]');
     if (!b) return;
+    if (Number(b.dataset.day) === selDay) return;
     selDay = Number(b.dataset.day);
     $$('.cal-day', body).forEach((x) => x.classList.toggle('sel', x === b));
     paintDay(per);
+    ingresso($('#cal-panel', root), 'dissolvi'); // il pannello del giorno cambia contenuto in dissolvenza
   });
 }
 

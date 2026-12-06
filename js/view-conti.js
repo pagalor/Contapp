@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import { parseAmount, fmt, fmtEur, fmtSigned, plain, round2 } from './expr.js';
-import { esc, $, $$, toast, confirmBox } from './ui.js';
+import { esc, $, $$, toast, confirmBox, contaImporti } from './ui.js';
 import { transferDialog, adjustDialog } from './dialogs.js';
 import { dateInput } from './datepick.js';
 import { fmtDate, fmtDateShort } from './view-patrimonio.js';
@@ -225,7 +225,7 @@ export function renderConto(el, id) {
       ${auto ? `
       <section class="hero-box conto-hero" style="--gc:var(--g-${c.data.gruppo || 'altro'})">
         <p class="hb-label"><i class="cap"></i>Saldo attuale · ${esc(M.gruppoNome(c.data.gruppo))}</p>
-        <p class="hb-num">${fmtEur(bal)}</p>
+        <p class="hb-num" data-conta="conto-${esc(c.id)}" data-val="${bal}">${fmtEur(bal)}</p>
         ${typeof t === 'number' ? `<p class="hero-sub ${diff < -0.005 ? 'under' : diff > 0.005 ? 'over' : ''}">Target ${fmtEur(t)}:
           ${diff < -0.005 ? `<b>▼ ${fmtEur(-diff)}</b> sotto il target` : diff > 0.005 ? `<b>▲ ${fmtEur(diff)}</b> oltre il target` : 'al target'}</p>` : ''}
       </section>
@@ -261,6 +261,7 @@ export function renderConto(el, id) {
     store.remove(a.dataset.rett);
     draw();
   }));
+  contaImporti(el); // il saldo del fondo conta
 }
 
 function movHref(recId, isTrasf = false) {

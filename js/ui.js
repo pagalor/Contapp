@@ -1,3 +1,4 @@
+import { fmtEur, fmtSigned } from './expr.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -228,6 +229,7 @@ export function durata(nome) {
 // linear() nelle animazioni da JavaScript si ripiega su --e-out
 const curve = new Map();
 export function curva(nome) {
+  if (!nome.startsWith('--')) return nome; // 'linear': colori e opacità (ANIMAZIONI.md, principio 2)
   if (!curve.has(nome)) {
     let v = radice().getPropertyValue(nome).trim();
     try { document.documentElement.animate([], { easing: v }).cancel(); }
@@ -348,7 +350,9 @@ function fantasma(contenitore, { el, r, genitore }, d) {
   // si cerca il contenitore con le stesse classi dentro l'antenato con id più vicino che esiste ancora
   let anc = genitore, nuovo = null;
   while (anc && anc !== contenitore && !nuovo) {
-    if (anc.id) { const a = contenitore.querySelector('#' + CSS.escape(anc.id)); nuovo = a?.matches(cls) ? a : a?.querySelector(cls); }
+    const a = anc.id ? contenitore.querySelector('#' + CSS.escape(anc.id))
+      : anc.dataset?.id ? contenitore.querySelector(`[data-id="${CSS.escape(anc.dataset.id)}"]`) : null;
+    if (a) nuovo = a.matches(cls) ? a : a.querySelector(cls);
     anc = anc.parentElement;
   }
   nuovo ||= contenitore.querySelectorAll(cls).length === 1 ? contenitore.querySelector(cls) : null;
@@ -380,10 +384,11 @@ export function conta(el, da, a, formato, { durata: d = '--t-count', fine } = {}
   if (!animazioniAttive() || !Number.isFinite(da) || !Number.isFinite(a) || Math.abs(a - da) < 0.005) { chiudi(); return; }
   // un'animazione senza keyframes fa da orologio: il suo avanzamento è già passato per la curva
   const anim = document.documentElement.animate([], conCurva({ duration: durata(d) }, '--e-out'));
-  const segno = Math.sign(da) || 1;
+  const segno = Math.sign(da) || Math.sign(a) || 1; // da zero si conta già con il segno d'arrivo
   const m0 = Math.abs(da), m1 = Math.abs(a);
   const stato = { anim, valore: da };
   conteggi.set(el, stato);
+  el.textContent = formato(da);
   const passo = () => {
     if (conteggi.get(el) !== stato) return;
     const p = anim.effect.getComputedTiming().progress;
@@ -394,6 +399,63 @@ export function conta(el, da, a, formato, { durata: d = '--t-count', fine } = {}
   };
   anim.finished.then(() => { if (conteggi.get(el) === stato) chiudi(); }, () => {});
   requestAnimationFrame(passo);
+}
+
+// Importo principale di un riquadro (saldo del mese, patrimonio, totali del Riepilogo…): al primo ingresso nella
+// pagina (el dentro un .entra, vedi ingresso) conta da zero in --t-count; quando cambia per una modifica dell'utente
+// conta dal valore di prima in --t-count-update. chiave distingue i riquadri; nuovaPagina() (da main.js, a ogni
+// cambio di pagina) li dimentica. opz.colore(v): classe del colore di el per il valore v; opz.segno(v): altre modifiche
+// legate al segno (per esempio la tinta di una capsula). Colore e segno cambiano solo alla fine del conteggio.
+const importi = new Map();
+export function nuovaPagina() { importi.clear(); }
+export function importoPrincipale(el, chiave, valore, formato, { colore, segno } = {}) {
+  if (!el) return;
+  const prima = importi.get(chiave);
+  importi.set(chiave, valore);
+  const tutte = [colore?.(prima ?? valore), colore?.(valore)].filter(Boolean);
+  const applica = (v) => { el.classList.remove(...tutte); const c = colore?.(v); if (c) el.classList.add(c); segno?.(v); };
+  if (prima === undefined) {
+    applica(valore);
+    if (el.closest('.entra')) conta(el, 0, valore, formato, { durata: '--t-count' });
+    else el.textContent = formato(valore);
+    return;
+  }
+  applica(prima);
+  conta(el, prima, valore, formato, { durata: '--t-count-update', fine: () => applica(valore) });
+}
+
+// Elemento modificato in una finestra, nelle pagine con elenchi semplici (rate, ricorrenti, budget, debiti,
+// operazioni degli investimenti): dopo il ridisegno il suo fondo lampeggia una volta (ANIMAZIONI.md, "Righe e liste")
+export function lampeggia(box, sel) { lampo(box?.querySelector(sel), 'lampo'); }
+
+// Importi principali di una pagina appena disegnata: ogni elemento con data-conta="chiave" e data-val (il numero)
+// conta come importoPrincipale. Con data-fmt="segno" il numero ha il segno e i colori del saldo (hb-pos, hb-neg), e la
+// terza capsula del riquadro (.mh-caps) cambia tinta insieme a lui; altrimenti è un importo in euro.
+export function contaImporti(box) {
+  for (const el of box?.querySelectorAll('[data-conta]') || []) {
+    const v = Number(el.dataset.val);
+    if (!Number.isFinite(v)) continue;
+    if (el.dataset.fmt !== 'segno') { importoPrincipale(el, el.dataset.conta, v, fmtEur); continue; }
+    importoPrincipale(el, el.dataset.conta, v, fmtSigned, {
+      colore: (x) => (x > 0.004 ? 'hb-pos' : x < -0.004 ? 'hb-neg' : ''),
+      segno: (x) => {
+        const cap = el.closest('.hero-box')?.querySelector('.mh-caps i:nth-child(3)');
+        if (cap) { cap.classList.toggle('neg', x < 0); cap.classList.toggle('pos', !(x < 0)); }
+      },
+    });
+  }
+}
+
+// Lampeggio una tantum fatto in CSS (classe con un'animazione, per esempio .lampo o .evidenzia sulle righe):
+// la classe si toglie a fine animazione, così può ripartire.
+export function lampo(el, cls) {
+  if (!el || !animazioniAttive()) return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  const via = (e) => { if (e.target !== el) return; el.classList.remove(cls); el.removeEventListener('animationend', via); el.removeEventListener('animationcancel', via); };
+  el.addEventListener('animationend', via);
+  el.addEventListener('animationcancel', via);
 }
 
 // Apertura in altezza (gruppi, voci extra di una riga, pannelli a scomparsa): box è un contenitore con un solo

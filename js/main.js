@@ -18,7 +18,7 @@ import * as demo from './demo.js';
 import * as pannelli from './pannelli.js';
 import * as dispositivi from './dispositivi.js';
 import * as gruppi from './gruppi.js';
-import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, avviaControlli, senzaAnimazioni, anima, animazioniAttive, ingresso, durata } from './ui.js';
+import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, avviaControlli, senzaAnimazioni, anima, animazioniAttive, ingresso, durata, nuovaPagina, fineIngresso } from './ui.js';
 import { fmtEur } from './expr.js';
 
 // dopo una modifica arrivata da un altro dispositivo il pallino del Patrimonio compare senza animazione
@@ -74,6 +74,11 @@ function route() {
   if (fab) { fab.hidden = NAV_OF[current] !== 'mese'; fab.classList.remove('compatto'); }
   document.body.classList.toggle('has-fab', NAV_OF[current] === 'mese');
   window.scrollTo(0, 0);
+  // ingresso della pagina nuova, del mese o dell'anno (non al primo disegno né ridisegnando la stessa pagina):
+  // la classe .entra si mette prima di disegnare, così le pagine sanno che stanno entrando (ui.importoPrincipale)
+  const verso = versoIngresso(current, a);
+  nuovaPagina();
+  if (verso) ingresso(view(), verso); else fineIngresso(view());
   if (current === 'mese' || current === 'cerca' || current === 'tag') {
     let y, m;
     if (current === 'mese' && a) [y, m] = a.split('-').map(Number);
@@ -94,9 +99,6 @@ function route() {
   else if (current === 'dati') vDati.render(view());
   else if (current === 'aspetto') vAspetto.render(view());
   document.title = TITLES[current] + ' · Rationes' + (demo.attiva ? ' (demo)' : '');
-  // ingresso della pagina nuova, del mese o dell'anno (non al primo disegno né ridisegnando la stessa pagina)
-  const verso = versoIngresso(current, a);
-  if (verso) ingresso(view(), verso);
   vista = { nome: current, a };
   ultimo = { titolo: titoloDi(current, a), n: history.state?.n ?? 0 };
   pannelli.ricordaStato();

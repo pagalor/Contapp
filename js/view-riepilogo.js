@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { parseAmount, fmt, fmtEur, fmtEur0, fmtSigned, saldoCls, plain, round2 } from './expr.js';
-import { esc, $, toast, modal } from './ui.js';
+import { esc, $, toast, modal, contaImporti } from './ui.js';
 import * as G from './gruppi.js';
 import { catBars, toggleCat, tagPies } from './catstats.js';
 import { monthInput, setPick } from './datepick.js';
@@ -120,7 +120,9 @@ export function redraw() { if (root && root.isConnected) draw(); }
 
 const width = (id) => Math.floor($(id, root)?.clientWidth || 600);
 
-function draw() {
+// Disegna la pagina; il saldo del periodo conta (ui.contaImporti)
+function draw() { drawPagina(); contaImporti(root); }
+function drawPagina() {
   const body = $('#rie-body', root);
   const tutto = sel === 'tutto';
   const [lo, hi] = tutto ? rangeKeys() : [-Infinity, Infinity];
@@ -172,7 +174,7 @@ function draw() {
     <section class="hero-box mese-hero rie-hero">
       <div class="mh-text">
         <p class="hb-label">${tutto ? (filtrato ? 'Saldo del periodo' : 'Saldo di tutti gli anni') : `Saldo del ${sel}`}</p>
-        <p class="hb-num ${s.saldo > 0.004 ? 'hb-pos' : s.saldo < -0.004 ? 'hb-neg' : ''}">${fmtSigned(s.saldo)}</p>
+        <p class="hb-num" data-conta="riepilogo" data-fmt="segno" data-val="${s.saldo}">${fmtSigned(s.saldo)}</p>
         <p class="mh-io"><span><i class="cap in"></i><span class="sr">Entrate </span>${fmtEur(s.tin)}</span><span><i class="cap out"></i><span class="sr">Uscite </span>${fmtEur(s.tout)}</span></p>
       </div>
       <div class="mh-caps" aria-hidden="true"><i class="in" style="--h:${h(s.tin)}%"></i><i class="out" style="--h:${h(s.tout)}%"></i><i class="${s.saldo < 0 ? 'neg' : 'pos'}" style="--h:${h(s.saldo)}%"></i></div>

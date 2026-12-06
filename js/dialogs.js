@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox, stepper, errore, anima } from './ui.js';
+import { esc, $, $$, modal, toast, confirmBox, stepper, errore, anima, flip } from './ui.js';
 import { dayPicker, dateInput, setPick } from './datepick.js';
 
 const accOptions = (sel, { empty = '' } = {}) =>
@@ -163,7 +163,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
   }
 
   function paintTags(focus = false) {
-    $('[data-tags]', f).innerHTML = tagEditorHTML(tags);
+    ridisegnaTag($('[data-tags]', f), tags);
     if (focus) $('[data-tagin]', f).focus();
   }
   function addTags(raw, focus = false) {
@@ -455,9 +455,17 @@ export function adjustDialog(contId, onDone) {
 }
 
 // --- Editor dei tag (chip) dentro un contenitore ---
+// Ridisegna l'editor dei tag di una finestra: i tag aggiunti scalano da 0,8, quelli tolti si stringono e gli altri
+// scorrono (ANIMAZIONI.md, "Righe e liste")
+function ridisegnaTag(box, tags) {
+  flip(box, () => { box.innerHTML = tagEditorHTML(tags); }, {
+    sel: '.tag[data-tag]', chiave: (el) => el.dataset.tag, durata: '--t-fast', esce: true,
+    entra: (el) => anima(el, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { durata: '--t-fast', curva: '--e-spring' }),
+  });
+}
 export function tagEditorHTML(tags = []) {
   return `<div class="tags-edit">
-    ${tags.map((t) => `<span class="tag">#${esc(t)}<button type="button" data-rmtag="${esc(t)}" aria-label="Togli ${esc(t)}">×</button></span>`).join('')}
+    ${tags.map((t) => `<span class="tag" data-tag="${esc(t.toLowerCase())}">#${esc(t)}<button type="button" data-rmtag="${esc(t)}" aria-label="Togli ${esc(t)}">×</button></span>`).join('')}
     <input data-tagin list="dl-tags" placeholder="${tags.length ? 'Altro tag' : 'Aggiungi un tag, es. Parigi 2026'}" autocomplete="off" enterkeyhint="done">
   </div>`;
 }
@@ -736,7 +744,7 @@ export function rateDialog({ rec = null, seed = null, modello = 'custom', onDone
     f.sub.innerHTML = '<option value="">Nessuna</option>' + list.map((x) => `<option value="${x.id}"${x.id === d.sub ? ' selected' : ''}>${esc(x.data.nome)}</option>`).join('');
   }
   function paintTags(focus = false) {
-    $('[data-tags]', f).innerHTML = tagEditorHTML(tags);
+    ridisegnaTag($('[data-tags]', f), tags);
     if (focus) $('[data-tagin]', f).focus();
   }
   function addTags(raw, focus = false) {

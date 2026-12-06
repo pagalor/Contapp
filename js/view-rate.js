@@ -1,7 +1,7 @@
 import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import { fmt, fmtEur, round2 } from './expr.js';
-import { esc } from './ui.js';
+import { esc, lampeggia } from './ui.js';
 import { rateDialog } from './dialogs.js';
 import * as store from './store.js';
 import * as G from './gruppi.js';
@@ -82,6 +82,6 @@ function bind() {
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="new"]')) { rateDialog({ onDone: redraw }); return; }
     const b = e.target.closest('.piano[data-id]');
-    if (b) rateDialog({ rec: store.get(b.dataset.id), onDone: redraw });
+    if (b) rateDialog({ rec: store.get(b.dataset.id), onDone: () => { redraw(); lampeggia(root, `.piano[data-id="${CSS.escape(b.dataset.id)}"]`); } });
   });
 }
