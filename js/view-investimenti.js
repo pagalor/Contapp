@@ -5,7 +5,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { fmt, fmtEur, fmtEur0, fmtSigned, fmtN, plainN } from './expr.js';
-import { esc, $, modal, toast, confirmBox } from './ui.js';
+import { esc, $, modal, toast, confirmBox, errore, contaImporti, lampeggia } from './ui.js';
 import { bindAmount, movDialog } from './dialogs.js';
 import { dateInput } from './datepick.js';
 import { titoloConRitorno } from './pannelli.js';
@@ -43,7 +43,10 @@ export function renderDettaglio(el, id) { prepara(el, 'inv-page inv-det'); mostr
 export function redraw() { if (root && root.isConnected && mostra) mostra(); }
 
 // ================================================================ elenco
-function drawElenco() {
+// Disegnano l'elenco o il dettaglio; il valore conta (ui.contaImporti)
+function drawElenco() { drawElencoPagina(); contaImporti(root); }
+function drawDettaglio(id) { drawDettaglioPagina(id); contaImporti(root); }
+function drawElencoPagina() {
   const r = M.riepilogoInvestimenti();
   const tutti = r.posizioni;
   const aperte = tutti.filter((x) => x.pos.aperta);
@@ -73,7 +76,7 @@ function drawElenco() {
     }) : ''}
     <section class="hero-box inv-hero">
       <p class="hb-label">Valore degli investimenti</p>
-      <p class="hb-num">${fmtEur(r.valore)}</p>
+      <p class="hb-num" data-conta="investimenti" data-val="${r.valore}">${fmtEur(r.valore)}</p>
       ${aperte.length ? `<p class="pat-var"><span class="hb-chip ${r.latente >= 0 ? 'hb-pos' : 'hb-neg'}">${gainTesto(r.latente, r.latentePct)}</span> rispetto al costo di carico</p>` : ''}
     </section>
     <dl class="stats stats-sub inv-stats">
@@ -107,7 +110,7 @@ function torta(tipi, perTipo) {
   const svg = C.donut({
     size: 200, center: fmtEur0(tot), label: 'Investimenti', sub: tipi.length === 1 ? '1 tipologia' : `${tipi.length} tipologie`, toggle: true,
     slices: tipi.map((t) => ({ label: M.tipoInvNome(t), value: Math.max(0, perTipo[t] || 0), color: `var(--t-${t})` })),
-    key: 'investimenti:' + tipi.join('|'),
+    key: 'investimenti:' + tipi.join('|'), valore: Math.round(tot),
   });
   return `<section class="card pat-rip" aria-label="Ripartizione per tipologia">
     <h2>Ripartizione</h2>
@@ -133,7 +136,7 @@ function rigaStrumento({ inv, pos }) {
 }
 
 // ================================================================ dettaglio
-function drawDettaglio(id) {
+function drawDettaglioPagina(id) {
   const inv = store.get(id);
   if (!inv || inv.kind !== 'inv') {
     root.innerHTML = '<div class="empty-hint"><p>Questo strumento non esiste più.</p><a class="btn ghost" href="#investimenti">Torna agli investimenti</a></div>';
@@ -151,7 +154,7 @@ function drawDettaglio(id) {
     </header>
     <section class="hero-box inv-hero" style="--tc:var(--t-${M.tipoInv(inv)})">
       <p class="hb-label"><i class="cap t-${M.tipoInv(inv)}"></i>Valore · ${esc(info)}</p>
-      <p class="hb-num">${fmtEur(pos.valore)}</p>
+      <p class="hb-num" data-conta="inv-${esc(inv.id)}" data-val="${pos.valore}">${fmtEur(pos.valore)}</p>
       ${pos.aperta ? `<p class="pat-var"><span class="hb-chip ${pos.latente >= 0 ? 'hb-pos' : 'hb-neg'}">${gainTesto(pos.latente, pos.latentePct)}</span> guadagno o perdita</p>` : ''}
       <dl class="inv-hero-dl">
         <div><dt>${etQta(inv)}</dt><dd>${pos.aperta ? fmtQta(inv, pos.qta) : '0'}</dd></div>
@@ -184,7 +187,7 @@ function drawChart(id) {
   box.innerHTML = `<section class="card"><h2>Valore nel tempo</h2><div class="chart-info" aria-live="polite"></div><div class="chart-box"></div></section>`;
   const chart = $('.chart-box', box), info = $('.chart-info', box);
   const points = serie.map((p) => ({ date: p.date, label: fmtD(p.date), parts: [{ key: 'invest', cls: 'invest', value: p.valore }] }));
-  chart.innerHTML = C.stackedTime({ width: Math.floor(chart.clientWidth || 600), points });
+  chart.innerHTML = C.stackedTime({ width: Math.floor(chart.clientWidth || 600), points, key: `inv-valore:${id}` });
   const show = (i) => {
     const p = serie[i ?? serie.length - 1];
     info.innerHTML = `<b>${i == null && p.date === M.todayIso() ? 'Oggi' : fmtDLong(p.date)}</b> · Valore <b>${fmtEur(p.valore)}</b>`;
@@ -247,9 +250,9 @@ function onClick(e) {
   else if (act === 'dividendo') dividendo(id);
   else if (act === 'prezzo') prezziDialog({ ids: [id], onDone: redraw });
   const op = e.target.closest('[data-op]');
-  if (op) invOpDialog({ rec: store.get(op.dataset.op), onDone: redraw });
+  if (op) invOpDialog({ rec: store.get(op.dataset.op), onDone: () => { redraw(); lampeggia(root, `[data-op="${CSS.escape(op.dataset.op)}"]`); } });
   const pr = e.target.closest('[data-pr]');
-  if (pr) prezziDialog({ rec: store.get(pr.dataset.pr), onDone: redraw });
+  if (pr) prezziDialog({ rec: store.get(pr.dataset.pr), onDone: () => { redraw(); lampeggia(root, `[data-pr="${CSS.escape(pr.dataset.pr)}"]`); } });
 }
 
 // «Dividendo o cedola»: la finestra del movimento già compilata (entrata, categoria, strumento)
@@ -342,7 +345,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
     if (e.submitter && e.submitter.value !== 'save') return;
     e.preventDefault();
     const nome = f.nome.value.trim();
-    if (!nome) { f.nome.focus(); toast('Scrivi il nome dello strumento.'); return; }
+    if (!nome) { errore(f.nome, 'Scrivi il nome dello strumento.'); return; }
     const aliquota = leggiPct(f.aliquota.value, 'Tassa');
     if (aliquota === undefined) { f.aliquota.focus(); return; }
     const bond = f.tipo.value === 'bond';
@@ -488,8 +491,8 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
     e.preventDefault();
     document.activeElement?.blur?.();
     if (!d.data) { toast('Scegli la data.'); return; }
-    if (!(qta?.val > 0)) { f.qta.focus(); toast('Scrivi una quantità maggiore di zero.'); return; }
-    if (!(prezzo?.val >= 0)) { f.prezzo.focus(); toast('Scrivi il prezzo.'); return; }
+    if (!(qta?.val > 0)) { errore(f.qta, 'Scrivi una quantità maggiore di zero.'); return; }
+    if (!(prezzo?.val >= 0)) { errore(f.prezzo, 'Scrivi il prezzo.'); return; }
     if ((comm?.val ?? 0) < 0 || (tasse?.val ?? 0) < 0) { toast('Commissioni e tasse non possono essere negative.'); return; }
     const vende = M.opVende(d);
     const id = rec ? rec.id : store.newId();

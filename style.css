@@ -16,8 +16,7 @@
   --shadow-2: 0 10px 30px rgb(0 0 0 / .2);
   --shadow-3: 0 24px 60px rgb(0 0 0 / .18);
   --scrim: rgb(3 24 27 / .45);
-  /* movimento "a molla" (STILE.md, Movimento) */
-  --spring: linear(0, .5 12%, .9 30%, 1.03 45%, 1 60%, 1);
+  /* durate e curve del movimento: in palette.css (ANIMAZIONI.md) */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -72,7 +71,7 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-btn, .avatar-btn {
   font: inherit; color: var(--text); background: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem;
   height: 48px; min-width: 48px; border-radius: var(--r-pill); position: relative;
-  transition: background-color .2s, border-radius .35s var(--spring);
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .sync-btn { justify-self: start; padding: 0 .7rem; }
 .avatar-btn { justify-self: end; justify-content: center; width: 48px; background: var(--surface-2); }
@@ -83,7 +82,7 @@ html.demo .topbar { padding-top: .6rem; }
 /* con il pannello aperto il pulsante ha lo sfondo pieno, come l'avatar */
 .sync-btn[aria-expanded="true"] { background: var(--surface-2); }
 .sync-btn svg, .avatar-btn svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.sync-txt { display: none; font-size: .86rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; }
+.sync-txt { transition: color var(--t-fast) linear; display: none; font-size: .86rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; }
 /* Stato della sincronizzazione: una variante della nuvola per stato (off: nuvola semplice; ok: spunta; pending: freccia in su;
    syncing: freccia che gira; locked: lucchetto, in ambra; offline: nuvola barrata, in ambra; error: punto esclamativo, in rosso) */
 .sync-btn .v { display: none; }
@@ -92,7 +91,10 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-btn .lk { stroke-width: 1.5; }
 .sync-btn:is([data-state="locked"], [data-state="offline"]), .sync-btn:is([data-state="locked"], [data-state="offline"]) .sync-txt { color: var(--warn); }
 .sync-btn[data-state="error"], .sync-btn[data-state="error"] .sync-txt { color: var(--out); }
-.sync-btn .rot { transform-box: fill-box; transform-origin: center; animation: sync-giro 1s linear infinite; }
+.sync-btn .rot { transform-box: fill-box; transform-origin: center; animation: sync-giro var(--t-spin) linear infinite; }
+/* la spunta si disegna quando la sincronizzazione riesce (pannelli.paintSync); la nuvola oscilla una volta se c'è un problema */
+.sync-btn .ck { stroke-dasharray: 1; }
+.sync-btn svg { transform-origin: 50% 60%; }
 @keyframes sync-giro { to { transform: rotate(360deg); } }
 
 .sync-dot, .target-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--text-3); }
@@ -103,10 +105,15 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-dot[data-state="error"], [data-state="error"] > .sync-dot { background: var(--out-bar); }
 .sync-dot[data-state="locked"], [data-state="locked"] > .sync-dot { background: var(--warn-bar); }
 .target-dot[hidden] { display: none; }
+/* Cambio di pagina (main.js, scorriNav): la capsula della voce attiva scorre dalla vecchia alla nuova.
+   Durante lo scorrimento la voce nuova non ha lo sfondo: lo disegna .nav-ind, sotto l'icona e il testo. */
+.nav-ind { position: absolute; pointer-events: none; border-radius: var(--r-pill); background: var(--primary); }
+.nav.scorre a.on, .nav.scorre a.on svg { background: transparent; }
+@media (max-width: 899.98px) { .nav-ind { background: var(--hero-text); } }
 
 .nav { display: flex; z-index: 20; }
 .nav a { color: var(--text); display: flex; align-items: center; gap: .75rem; position: relative; font-weight: 650; border-radius: var(--r-pill);
-  transition: background-color .2s, color .2s; }
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear; }
 .nav a svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 main { max-width: 1180px; outline: none; }
 main:focus-visible { outline: none; }
@@ -133,7 +140,7 @@ main:focus-visible { outline: none; }
   }
   .nav a { color: var(--dock-icon); flex-direction: column; justify-content: center; flex: 1 1 0; min-width: 0; padding: 0; gap: 3px;
     font-size: .74rem; font-weight: 600; border-radius: var(--r-l); }
-  .nav a svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: var(--r-pill); transition: background-color .2s, color .2s; }
+  .nav a svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: var(--r-pill); transition: background-color var(--t-fast) linear, color var(--t-fast) linear; }
   .nav a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav a.on { color: var(--hero-text); }
   .nav a.on span { font-weight: 750; }
@@ -161,11 +168,15 @@ main:focus-visible { outline: none; }
 /* Pulsante "Nuovo" (solo telefono, pagine del mese): apre la finestra del movimento */
 .fab {
   position: fixed; z-index: 19; right: 16px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
-  display: inline-flex; align-items: center; gap: .6rem; height: 60px; padding: 0 1.5rem 0 1.25rem; border: 0; cursor: pointer;
+  display: inline-grid; grid-template-columns: auto 1fr; align-items: center; height: 60px; padding: 0 18px; border: 0; cursor: pointer;
   font: 700 1.1rem/1 var(--font); color: var(--on-primary); background: var(--primary); border-radius: var(--r-pill); box-shadow: var(--shadow-2);
-  transition: border-radius .35s var(--spring);
+  transition: grid-template-columns var(--t-move) var(--e-spring), transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .fab:active { border-radius: var(--r-m); }
+/* Scorrendo verso il basso resta solo la penna (main.js aggiunge .compatto): la colonna del testo passa da 1fr a 0fr */
+.fab.compatto { grid-template-columns: auto 0fr; }
+.fab-txt { min-width: 0; overflow: hidden; }
+.fab-txt > span { display: block; padding: 0 6px 0 .6rem; white-space: nowrap; }
 .fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 900px) {
   .fab { right: clamp(1.2rem, 3vw, 2.5rem); bottom: 1.6rem; }
@@ -176,9 +187,7 @@ main:focus-visible { outline: none; }
 .modal.panel {
   margin: var(--pan-top, 72px) auto auto; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - var(--pan-top, 72px) - 12px);
   background: var(--bg); border: 0; border-radius: var(--r-l); padding: 1.1rem 1rem 1rem;
-  animation: pan-in .4s linear(0, .45 10%, .85 25%, 1.02 42%, 1.005 60%, 1);
 }
-@keyframes pan-in { from { opacity: 0; transform: translateY(-14px) scale(.98); } }
 /* la barra in alto resta chiara (si vede il pulsante che ha aperto il pannello): si scurisce solo la pagina sotto */
 .modal.panel::backdrop { top: var(--bar-bottom, 0px); }
 @media (min-width: 900px) {
@@ -205,7 +214,7 @@ p.pan-sub { font-size: .9rem; }
 .sync-page .card > p.muted:last-child { margin-bottom: 0; }
 .sync-page .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pan-sez { margin: 0 .3rem .55rem; color: var(--text-2); font-size: .9rem; }
-button.blk { font: inherit; border: 0; width: 100%; text-align: left; cursor: pointer; transition: background-color .2s; }
+button.blk { font: inherit; border: 0; width: 100%; text-align: left; cursor: pointer; transition: background-color var(--t-fast) linear; }
 button.blk:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
 .pan-disp b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pan-disp .blk > span.pan-questo { flex: none; padding: .3rem .8rem; border-radius: var(--r-pill); background: var(--surface-2); font-size: .85rem; font-weight: 650; }
@@ -220,7 +229,7 @@ p.blk, .blocks + .blk { border-radius: var(--r-m); }
 .blk b { display: block; font-weight: 650; }
 .blk small { display: block; color: var(--text-2); font-size: .88rem; }
 .blk > span:not(.blk-ico) { flex: 1; min-width: 0; }
-a.blk { cursor: pointer; transition: background-color .2s; }
+a.blk { cursor: pointer; transition: background-color var(--t-fast) linear; }
 a.blk:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
 a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .blk-ico { width: 44px; height: 44px; border-radius: var(--r-s); background: var(--surface-2); display: grid; place-items: center; flex: none; }
@@ -244,7 +253,8 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .btn {
   font: inherit; font-weight: 650; font-size: .95rem; border-radius: var(--r-pill); padding: .45rem 1.15rem; min-height: 40px; cursor: pointer;
   border: 0; background: var(--surface-2); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
-  white-space: nowrap; text-decoration: none; transition: background-color .2s, color .2s, border-radius .35s var(--spring);
+  white-space: nowrap; text-decoration: none;
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 /* Pulsanti: principale (verde acqua), tonale (tutti gli altri), testo (.link-btn). Alla pressione l'angolo si stringe. */
 .btn:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
@@ -257,11 +267,24 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .btn:disabled { opacity: .5; cursor: default; }
 @media (pointer: coarse) { .btn { min-height: 44px; } .btn.small { min-height: 40px; } }
 .btn-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Pressione (ANIMAZIONI.md): il pulsante scala a 0,96 e l'angolo si stringe; giù in --t-press con --e-out,
+   su (quando la regola :active smette di valere) in --t-move con la molla, dalle transizioni del pulsante */
+:is(.btn, .fab, .add-row, .pill, .sync-btn, .avatar-btn, .seg > button):active:not(:disabled) {
+  transform: scale(.96); transition-duration: var(--t-press); transition-timing-function: var(--e-out);
+}
+.add-row:active { border-radius: var(--r-m); }
+/* Pulsanti icona (frecce, matita, chiudi): alla pressione un fondo --surface-2 cresce da 0,8 a 1 */
+.icon-btn, .c-more { isolation: isolate; }
+.icon-btn { position: relative; }
+.icon-btn::before, .c-more::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface-2);
+  opacity: 0; transform: scale(.8); transition: opacity var(--t-press) linear, transform var(--t-press) var(--e-out); }
+.icon-btn:active::before, .c-more:active::before { opacity: 1; transform: none; }
 .link-btn { font: inherit; font-weight: 600; background: none; border: 0; padding: .3rem 0; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--outline); }
 .link-btn:hover { text-decoration-color: currentColor; }
 .icon-btn { background: none; border: 0; color: var(--text); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 1.3rem; line-height: 1; }
 .icon-btn:hover { background: var(--surface-2); }
 .icon-btn:active { border-radius: var(--r-s); }
+.icon-btn { transition: background-color var(--t-fast) linear, border-radius var(--t-move) var(--e-spring); }
 .icon-btn.small { width: 30px; height: 30px; font-size: 1.05rem; }
 .field { display: flex; flex-direction: column; gap: .35rem; margin: .8rem 0; }
 .field > span { font-size: .82rem; color: var(--text-2); font-weight: 550; }
@@ -271,6 +294,7 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 }
 .field textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+input, select, textarea, .tags-edit, .date-btn { transition: border-color var(--t-fast) linear; }
 .amt { text-align: right; font-weight: 600; }
 input.err { border-color: var(--out) !important; }
 .check { display: flex; align-items: center; gap: .55rem; font-size: .9rem; cursor: pointer; }
@@ -283,9 +307,9 @@ input.err { border-color: var(--out) !important; }
 .sw-row small { display: block; color: var(--text-2); font-size: .82rem; margin-top: .1rem; }
 input.switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0;
   border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--text-3); cursor: pointer;
-  transition: background-color .2s, box-shadow .2s; }
+  transition: background-color var(--t-fast) linear, box-shadow var(--t-fast) linear; }
 input.switch::before, input.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%;
-  transition: transform .35s var(--spring), background-color .2s; }
+  transition: transform var(--t-fast) var(--e-spring), background-color var(--t-fast) linear; }
 input.switch::before { background: var(--text-3); }
 input.switch::after { background: var(--surface-2);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 8.5l7 7M15.5 8.5l-7 7' stroke='%23000' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / 24px no-repeat;
@@ -299,7 +323,6 @@ input.switch:checked::after { background: var(--primary);
 input.switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 input.switch:active::before { transform: scale(1.1); }
 input.switch:checked:active::before { transform: translateX(20px) scale(1.1); }
-@media (prefers-reduced-motion: reduce) { input.switch, input.switch::before, input.switch::after { transition: none; } }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 1rem; }
 .form-grid .field { margin: .5rem 0; }
 .stack { max-width: 460px; }
@@ -385,7 +408,7 @@ details.alert summary { cursor: pointer; }
 .pill {
   font: inherit; font-size: .9rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; min-height: 36px;
   background: var(--surface-2); color: var(--text); border: 0; border-radius: var(--r-pill); padding: .3rem .95rem; cursor: pointer; text-decoration: none;
-  transition: background-color .2s, border-radius .35s var(--spring);
+  transition: background-color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .pill:active { border-radius: var(--r-s); }
 .pill small { color: var(--text-2); font-weight: 500; }
@@ -451,17 +474,20 @@ details.alert summary { cursor: pointer; }
 /* Freccia a capsula delle voci extra (come la freccia di ogni notifica) */
 .c-exp {
   grid-area: exp; align-self: center; justify-self: center; width: 36px; height: 30px; border: 0; border-radius: var(--r-pill); cursor: pointer;
-  background: var(--surface-2); color: var(--text); display: grid; place-items: center; transition: background-color .2s;
+  background: var(--surface-2); color: var(--text); display: grid; place-items: center; transition: background-color var(--t-fast) linear;
 }
-.c-exp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .35s var(--spring); }
+.c-exp svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-move) var(--e-spring); }
 .c-exp[aria-expanded="true"] svg { transform: rotate(180deg); }
 .c-exp:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 .row.open .c-exp { background: var(--surface); }
 @media (pointer: coarse) { .c-exp { width: 40px; height: 36px; } }
 .row.has-note .c-more::after { content: ""; position: absolute; top: 6px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
-.row.excluded .c-amt, .row.excluded .c-desc { text-decoration: line-through; opacity: .55; }
-.row.flash { animation: flash 1.6s ease-out; }
-@keyframes flash { from { background: color-mix(in srgb, var(--primary) 16%, transparent); } }
+.row > .c-amt, .row > .c-desc { transition: opacity var(--t-move) linear; }
+.row.excluded .c-amt, .row.excluded .c-desc { opacity: .55; }
+/* Esclusa dai totali: la linea che barra importo e descrizione è uno sfondo del testo (.c-txt), così si disegna
+   da sinistra a destra quando si accende l'interruttore */
+.row .c-txt { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1.5px; transition: background-size var(--t-move) var(--e-out); }
+.row.excluded .c-txt { background-size: 100% 1.5px; }
 .tagline { grid-area: tags; display: flex; flex-wrap: wrap; gap: .3rem; padding: .35rem .45rem 0 calc(40px + .6rem); }
 .tagline:empty { display: none; }
 .tag {
@@ -469,7 +495,8 @@ details.alert summary { cursor: pointer; }
   background: var(--surface-2); border: 1px solid var(--surface-2); border-radius: 999px; padding: .08rem .55rem; white-space: nowrap;
 }
 a.tag:hover { color: var(--text); border-color: var(--outline); }
-.details { grid-area: det; padding: .2rem .7rem .9rem; }
+.details { grid-area: det; }
+.det-in { padding: .2rem .7rem .9rem; }
 /* le voci extra stanno su una riga tonale: campi e pulsanti su --surface */
 .details { --field-bg: var(--surface); }
 .details .btn { background: var(--surface); }
@@ -482,7 +509,7 @@ a.tag:hover { color: var(--text); border-color: var(--outline); }
 .tags-edit:focus-within { border-color: var(--primary); }
 .warn-text { color: var(--out); font-size: .88rem; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
-.add-row { font: inherit; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-pill); padding: .55rem 1.15rem; margin: .7rem 1rem 1rem; cursor: pointer; text-align: left; min-height: 40px; transition: border-radius .35s var(--spring); }
+.add-row { font: inherit; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-pill); padding: .55rem 1.15rem; margin: .7rem 1rem 1rem; cursor: pointer; text-align: left; min-height: 40px; transition: transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring); }
 .add-row:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 .add-row:active { border-radius: var(--r-m); }
 .card .add-row, .dlg .add-row { margin: .6rem 0 0; }
@@ -610,10 +637,9 @@ a.tag:hover { color: var(--text); border-color: var(--outline); }
 .chart .bar.sal-neg { fill: var(--sal-neg-bar); }
 .chart .bar.sal-zero { fill: var(--text-3); }
 .chart .bar:hover { opacity: .75; }
-/* Le barre crescono dalla linea dello zero, una dopo l'altra (istantanee con prefers-reduced-motion) */
-.chart .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-su .55s var(--spring) both; animation-delay: calc(var(--i, 0) * 18ms); }
+/* Le barre crescono dalla linea dello zero (verso il basso le negative, .giu): vedi «Grafici» in fondo al file */
+.chart .bar { transform-box: fill-box; transform-origin: 50% 100%; }
 .chart .bar.giu { transform-origin: 50% 0; }
-@keyframes bar-su { from { transform: scaleY(0); } }
 /* Linee spesse 3 px con le estremità tonde; il punto scelto è un cerchio bordato con lo sfondo */
 .chart .stroke { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
 .chart .stroke.line-in { stroke: var(--text); }
@@ -796,7 +822,7 @@ details.history[open] > summary { margin-bottom: .8rem; }
 .cat-list > :last-child { border-bottom-left-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
 /* il colore in un cerchio, che apre la finestra dei colori */
 .cat-colore { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; padding: 0;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--c) 40%, var(--surface)); justify-self: center; transition: transform .25s var(--spring); }
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--c) 40%, var(--surface)); justify-self: center; transition: transform var(--t-move) var(--e-spring); }
 .cat-colore:hover { transform: scale(1.06); }
 .cat-colore:focus-visible { outline: 2px solid var(--primary); outline-offset: 5px; }
 /* l'emoji in un quadrato tinto del colore della categoria, come le icone delle categorie */
@@ -817,7 +843,7 @@ details.history[open] > summary { margin-bottom: .8rem; }
 .col-anteprima .cat-ico { width: 44px; height: 44px; font-size: 1.25rem; }
 .col-griglia { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .7rem; justify-items: center; padding: .2rem 0 .4rem; }
 .col-cerchio { width: 46px; height: 46px; border-radius: 50%; border: 0; padding: 0; background: var(--c); cursor: pointer; position: relative;
-  transition: transform .25s var(--spring), border-radius .25s var(--spring); }
+  transition: transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring); }
 .col-cerchio:hover { transform: scale(1.08); }
 .col-cerchio:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .col-cerchio.on { border-radius: var(--r-m); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
@@ -843,10 +869,9 @@ details.history[open] > summary { margin-bottom: .8rem; }
 @media (max-width: 899.98px) {
   .modal:not(.panel):not(.sheet) {
     margin: auto 0 var(--kb, 0px); width: 100%; max-width: 100%; max-height: calc(100dvh - var(--kb, 0px) - 1.5rem);
-    border-radius: var(--r-l) var(--r-l) 0 0; animation: sheet-in .42s var(--spring);
+    border-radius: var(--r-l) var(--r-l) 0 0;
   }
 }
-@keyframes sheet-in { from { transform: translateY(35%); opacity: 0; } }
 .dlg > p.muted { font-size: .92rem; }
 .confirm p { margin: .2rem 0 1rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; align-items: center; margin-top: 1.1rem; }
@@ -872,13 +897,12 @@ details.history[open] > summary { margin-bottom: .8rem; }
 .adj-diff { font-weight: 600; }
 
 #toast {
-  position: fixed; left: 50%; transform: translate(-50%, 10px); z-index: 50; opacity: 0;
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 50;
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
   background: var(--hero); color: var(--hero-text); border-radius: var(--r-pill); padding: .8rem 1.4rem;
   display: flex; gap: 1rem; align-items: center; width: max-content; max-width: min(92vw, 520px);
-  transition: opacity .18s, transform .18s; box-shadow: var(--shadow-2); font-size: .92rem;
+  box-shadow: var(--shadow-2); font-size: .92rem;
 }
-#toast.show { opacity: 1; transform: translate(-50%, 0); }
 #toast button { font: inherit; font-weight: 800; background: none; border: 0; color: var(--hero-text); cursor: pointer; white-space: nowrap; padding: .3rem 0; }
 body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 96px); }
 @media (min-width: 900px) { #toast, body.has-fab #toast { bottom: 24px; left: calc(50% + 126px); } }
@@ -893,25 +917,37 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
   .cmp-tbl td:first-child { overflow-wrap: break-word; }
   .split-row { grid-template-columns: minmax(0, 1fr) 6.5rem 30px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
 
 /* ---------- Barra della pagina mese ---------- */
 .toolbar { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; }
 .toolbar .search { flex: 1; margin: 0; }
 .seg { display: inline-flex; gap: 2px; flex: none; }
-/* Gruppo collegato: elementi accostati a 2 px, angoli esterni a capsula e interni piccoli, il selezionato pieno */
+/* Gruppo collegato: elementi accostati a 2 px, angoli esterni a capsula e interni piccoli, il selezionato pieno.
+   Lo sfondo di ogni voce è disegnato da ::before, sotto il testo: quando cambia la scelta (ui.avviaControlli)
+   un indicatore pieno (.scelta-ind) scorre sopra gli sfondi e sotto i testi, dalla voce vecchia alla nuova.
+   Vale anche per i filtri a chip con [data-scorre]. */
+.seg, [data-scorre] { position: relative; isolation: isolate; }
 .seg button {
-  font: inherit; font-size: .92rem; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-xs);
-  padding: .4rem 1.1rem; min-height: 40px; cursor: pointer; transition: background-color .2s, color .2s;
+  font: inherit; font-size: .92rem; font-weight: 650; color: var(--text); background: transparent; border: 0; border-radius: var(--r-xs);
+  padding: .4rem 1.1rem; min-height: 40px; cursor: pointer; position: relative;
+  transition: color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
-.seg button:first-child { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
-.seg button:last-child { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
-.seg button:only-child { border-radius: var(--r-pill); }
-.seg button:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
+.seg button:first-of-type { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
+.seg button:last-of-type { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
+.seg button:only-of-type { border-radius: var(--r-pill); }
+.seg > button:first-of-type:active:not(:disabled) { border-top-left-radius: var(--r-m); border-bottom-left-radius: var(--r-m); }
+.seg > button:last-of-type:active:not(:disabled) { border-top-right-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
+.seg button::before, [data-scorre] > .chip::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
+  background: var(--surface-2); transition: background-color var(--t-fast) linear; }
+[data-scorre] > .chip { position: relative; background: transparent; transition: color var(--t-fast) linear; }
+.seg button:hover::before, [data-scorre] > .chip:hover::before { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 @media (pointer: coarse) { .seg button { min-height: 44px; } }
-.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.seg button[aria-pressed="true"] { color: var(--on-primary); }
+.seg button[aria-pressed="true"]::before, [data-scorre] > .chip.on::before { background: var(--primary); }
+/* durante lo scorrimento tutte le voci hanno lo sfondo tonale: quello pieno è l'indicatore */
+:is(.seg, [data-scorre]).scorre > *::before { background: var(--surface-2) !important; transition: none; }
+.seg.scorre > button { transform: none !important; }
+.scelta-ind { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; background: var(--primary); }
 .list-opts { display: flex; align-items: center; gap: .7rem; margin: 0 0 .8rem; font-size: .9rem; }
 .seg.wide { display: flex; margin: .4rem 0 .6rem; }
 .seg.wide { align-self: stretch; }
@@ -926,7 +962,7 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .cal-day {
   font: inherit; color: var(--text); border: 2px solid transparent; border-radius: var(--r-s); min-height: 4.6rem; padding: .35rem .4rem;
   display: flex; flex-direction: column; align-items: flex-start; gap: 1px; cursor: pointer; text-align: left; overflow: hidden;
-  background: var(--cal, var(--surface-2));
+  background: var(--cal, var(--surface-2)); transition: border-color var(--t-move) linear;
 }
 .cal-day:hover { border-color: var(--outline); }
 .cal-day.today .cal-n { background: var(--primary); color: var(--on-primary); }
@@ -954,7 +990,6 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .pie { display: grid; place-items: center; }
 .donut { max-width: 100%; height: auto; }
 .donut .slice { cursor: pointer; }
-.donut .slice:hover { opacity: .8; }
 .donut-track { stroke: var(--surface-2); }
 .donut-txt { pointer-events: none; }
 .donut-lab { font-size: 13px; font-weight: 600; fill: var(--text-2); }
@@ -968,7 +1003,7 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 /* Animazione: l'anello si chiude (come una lancetta che gira) quando la torta compare sullo schermo */
 .donut-sweep { stroke-dasharray: 100; stroke-dashoffset: 0; }
 .donut.pre:not(.go) .donut-sweep { stroke-dashoffset: 100; }
-.donut.go:not(.seen) .donut-sweep { animation: donut-close .9s cubic-bezier(.3, .6, .3, 1) both; }
+.donut.go:not(.seen) .donut-sweep { animation: donut-close var(--t-draw) var(--e-out) both; }
 @keyframes donut-close { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @media (min-width: 760px) { .cat-split.open { grid-template-columns: 210px minmax(0, 1fr); } .cat-split.open .pie { position: sticky; top: 1rem; } html.demo .cat-split.open .pie { top: 3.2rem; } }
 
@@ -1051,8 +1086,10 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .mov-dlg .field > span { font-size: .9rem; }
 .mov-dlg .field input, .mov-dlg .field select { font-size: 1rem; min-height: 3.2rem; padding: .6rem .85rem; border-radius: var(--r-s); width: 100%; }
 .mov-dlg .seg.wide button { min-height: 3rem; font-size: 1rem; }
-.mov-dlg [data-seg="out"][aria-pressed="true"] { background: var(--out-cont); color: var(--on-out-cont); }
-.mov-dlg [data-seg="in"][aria-pressed="true"] { background: var(--in-cont); color: var(--on-in-cont); }
+.mov-dlg [data-seg="out"][aria-pressed="true"] { color: var(--on-out-cont); }
+.mov-dlg [data-seg="out"][aria-pressed="true"]::before { background: var(--out-cont); }
+.mov-dlg [data-seg="in"][aria-pressed="true"] { color: var(--on-in-cont); }
+.mov-dlg [data-seg="in"][aria-pressed="true"]::before { background: var(--in-cont); }
 .mov-dlg .big-amt input { font-size: 2rem; font-weight: 700; min-height: 4rem; text-align: right; letter-spacing: -0.02em; }
 .mov-dlg[data-tipo="in"] .big-amt input { color: var(--in); }
 .mov-dlg[data-tipo="out"] .big-amt input { color: var(--out); }
@@ -1098,8 +1135,11 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .row .details :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 .row.dragging {
   z-index: 6; cursor: grabbing; background: var(--surface); border-radius: 10px; will-change: transform;
-  box-shadow: var(--shadow-2), 0 0 0 1.5px var(--primary);
+  box-shadow: var(--shadow-2), 0 0 0 1.5px var(--primary); scale: 1.02;
+  transition: scale var(--t-fast) var(--e-out), box-shadow var(--t-fast) linear;
 }
+/* al rilascio la riga torna giù con la molla */
+.rows > .row { transition: scale var(--t-move) var(--e-spring); }
 .is-dragging, .is-dragging * { cursor: grabbing; }
 
 /* Voci extra di un movimento (tag, nota, duplica…) e matita di modifica */
@@ -1240,7 +1280,7 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 /* ---------- Riquadro di riepilogo verde acqua (STILE.md): sempre i colori --hero-* ---------- */
 .hero-box { background: var(--hero); color: var(--hero-text); border-radius: var(--r-l); padding: 1.3rem 1.4rem; margin-bottom: 1rem; }
 .hero-box .hb-label { color: var(--hero-text-2); font-size: .95rem; margin: 0; }
-.hero-box .hb-num { font: 700 2rem/1.1 var(--font-title); letter-spacing: -0.02em; margin: .2rem 0 .4rem; }
+.hero-box .hb-num { font: 700 2rem/1.1 var(--font-title); letter-spacing: -0.02em; margin: .2rem 0 .4rem; font-variant-numeric: tabular-nums; }
 @media (min-width: 900px) { .hero-box .hb-num { font-size: 2.5rem; } }
 .hero-box .hb-in { color: var(--hero-in); }
 .hero-box .hb-out { color: var(--hero-out); }
@@ -1249,9 +1289,8 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 
 /* ---------- Gruppi espandibili (gruppi.js; STILE.md, "Gruppi espandibili") ---------- */
 /* Chiuso: riquadro --surface con capsula, titolo, totale, contatore e anteprima. Aperto: fondo tonale e righe a blocchi. */
-.gruppo { background: var(--surface); color: var(--text); border-radius: var(--r-l); margin-bottom: 1rem; overflow: hidden; transition: background-color .25s; }
+.gruppo { background: var(--surface); color: var(--text); border-radius: var(--r-l); margin-bottom: 1rem; overflow: hidden; transition: background-color var(--t-fast) linear; }
 .gruppo.multi.aperto { background: var(--surface-2); }
-.gruppo.gr-anim { transition: height .42s var(--spring), background-color .25s; }
 .gr-head {
   display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 64px; padding: .8rem 1rem .5rem 1.1rem; margin: 0;
   font: inherit; color: var(--text); background: none; border: 0; text-align: left;
@@ -1263,11 +1302,11 @@ button.gr-head { cursor: pointer; }
 .gr-tot.out { color: var(--out); }
 .gr-count {
   margin-left: auto; display: inline-flex; align-items: center; gap: .3rem; min-height: 40px; padding: 0 .7rem 0 1rem; border-radius: var(--r-pill);
-  background: var(--surface-2); font-weight: 750; font-variant-numeric: tabular-nums; flex: none; transition: background-color .25s;
+  background: var(--surface-2); font-weight: 750; font-variant-numeric: tabular-nums; flex: none; transition: background-color var(--t-fast) linear;
 }
 .gruppo.aperto > .gr-head .gr-count { background: transparent; }
-.gr-chev { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .4s var(--spring); }
-.gruppo.aperto > .gr-head .gr-chev { transform: rotate(180deg); }
+.gr-chev { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--t-move) var(--e-out); }
+.gruppo.aperto > .gr-head .gr-chev { transform: rotate(180deg); transition-duration: var(--t-spring); transition-timing-function: var(--e-spring); }
 button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; border-radius: var(--r-l); }
 .gr-prev { display: grid; gap: .3rem; padding: .1rem 1.1rem 1.1rem; cursor: pointer; }
 .gr-pr { display: flex; align-items: baseline; gap: .55rem; min-width: 0; }
@@ -1284,7 +1323,7 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gr-vuoto { padding: 0 1.1rem; margin: 0 0 .4rem; }
 .gr-foot { padding: 0 .5rem .2rem; }
 .gruppo .gr-foot .add-row { margin: .6rem .5rem 1rem; }
-.gruppo.multi.aperto > .gr-foot .add-row { background: var(--surface); }
+.gruppo.multi.aperto > .gr-ap > .gr-in > .gr-foot .add-row { background: var(--surface); }
 .gruppo:not(.multi) .gr-body { padding-bottom: .5rem; }
 /* Le righe complete, ciascuna un blocco --surface separato di 2 px */
 .gruppo .rows { display: grid; gap: 2px; border-radius: var(--r-m); overflow: hidden; }
@@ -1293,7 +1332,6 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gruppo .rows > .row.open { background: color-mix(in srgb, var(--text) 5%, var(--surface)); }
 .gruppo:not(.multi) .rows > .row { background: var(--surface); }
 /* Righe in cascata all'apertura (30 ms l'una dall'altra) */
-.gr-entra { animation: gr-entra .35s var(--spring) both; animation-delay: calc(var(--i, 0) * 30ms); }
 @keyframes gr-entra { from { opacity: 0; transform: translateY(-6px); } }
 
 /* ---------- Pagina Mese: gruppi ---------- */
@@ -1305,7 +1343,7 @@ button.gr-head:focus-visible { outline: 2px solid var(--primary); outline-offset
 .gruppo .bud-legend { padding: .7rem .6rem 0; margin: 0; }
 a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 /* Un gruppo che finisce con le righe (senza un pulsante in fondo) lascia un po' di spazio prima del bordo */
-.gruppo > .gr-body:last-child { padding-bottom: .5rem; }
+:is(.gruppo, .gr-in) > .gr-body:last-child { padding-bottom: .5rem; }
 .cal-hint { margin: 0 .3rem 1rem; }
 
 /* ---------- Riepilogo ---------- */
@@ -1389,15 +1427,157 @@ a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* Gruppi di elementi conclusi (rate concluse, ricorrenze terminate): tutto il gruppo attenuato;
    le righe dentro non si attenuano una seconda volta */
-.gruppo.gr-attenuato { opacity: .62; transition: opacity .2s; }
+.gruppo.gr-attenuato { opacity: .62; transition: opacity var(--t-fast) linear; }
 .gruppo.gr-attenuato:hover, .gruppo.gr-attenuato:focus-within { opacity: .85; }
 .gr-attenuato .ric.done, .gr-attenuato .piano.done { opacity: 1; }
 
-/* ---------- Movimento ---------- */
-@media (min-width: 900px) {
-  .modal:not(.panel) { animation: dlg-in .34s var(--spring); }
+/* ---------- Movimento (ANIMAZIONI.md) ---------- */
+/* Cambio di pagina (ui.ingresso su #view, da main.js): la pagina nuova entra in dissolvenza salendo di 8 px;
+   tra pagina e sottopagina, e cambiando mese o anno, scorre di 24 px in orizzontale (avanti da destra, indietro da sinistra) */
+#view.entra { animation: pagina-su var(--t-move) var(--e-out) both; }
+#view.entra[data-entra="avanti"] { animation-name: pagina-avanti; }
+#view.entra[data-entra="indietro"] { animation-name: pagina-indietro; }
+@keyframes pagina-su { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pagina-avanti { from { opacity: 0; transform: translateX(24px); } }
+@keyframes pagina-indietro { from { opacity: 0; transform: translateX(-24px); } }
+
+/* Pannello del giorno del calendario (ui.ingresso, dal tocco su un giorno): il contenuto nuovo entra in dissolvenza;
+   cambio di vista (Elenco/Calendario, Separate/Insieme): il corpo della pagina entra come una pagina */
+#mese-body.entra { animation: pagina-su var(--t-move) var(--e-out) both; }
+#cal-panel.entra { animation: dissolvi var(--t-fast) linear both; }
+@keyframes dissolvi { from { opacity: 0; } }
+@keyframes cresce-su { from { transform: scaleY(0); } }
+@keyframes cresce-dx { from { transform: scaleX(0); } }
+
+/* Riquadro di riepilogo: entrando nella pagina le capsule crescono dalla base (entrate, uscite, saldo, a
+   --t-stagger × 2 l'una dall'altra); il saldo conta in JavaScript (ui.contaImporti) e il suo colore, come la tinta
+   della terza capsula, cambia in dissolvenza alla fine del conteggio */
+.mh-caps i { transform-origin: 50% 100%; transition: background-color var(--t-fast) linear; }
+.hero-box .hb-num { transition: color var(--t-fast) linear; }
+#view.entra .mh-caps i { animation: cresce-su var(--t-lively) var(--e-lively) both; }
+#view.entra .mh-caps i:nth-child(2) { animation-delay: calc(var(--t-stagger) * 2); }
+#view.entra .mh-caps i:nth-child(3) { animation-delay: calc(var(--t-stagger) * 4); }
+
+/* Capsula del significato di gruppi e avvisi: cresce dalla base insieme al suo riquadro */
+#view.entra .gr-head > .cap, #view.entra .alert::before { transform-origin: 50% 100%; animation: cresce-su var(--t-lively) var(--e-lively) both; }
+
+/* Avvisi: entrano dall'alto di 8 px in dissolvenza, in cascata */
+#view.entra #alerts > .gruppo, #view.entra .alerts-grid > .alert { animation: avviso-entra var(--t-move) var(--e-out) both; }
+#view.entra .alerts-grid > .alert:nth-child(2) { animation-delay: var(--t-stagger); }
+#view.entra .alerts-grid > .alert:nth-child(3) { animation-delay: calc(var(--t-stagger) * 2); }
+#view.entra .alerts-grid > .alert:nth-child(n+4) { animation-delay: calc(var(--t-stagger) * 3); }
+@keyframes avviso-entra { from { opacity: 0; transform: translateY(-8px); } }
+
+/* Barre dei budget: il riempimento cresce da sinistra a molla viva; la parte oltre il limite (tratteggiata) si
+   disegna dopo, la tacca del limite e il segno del periodo compaiono alla fine. Dopo una modifica le barre passano
+   dalla larghezza e dal colore di prima (budgetui.animaBarre). */
+.bud-fill, .bud-extra { transform-origin: 0 50%; }
+#view.entra .bud-fill { animation: cresce-dx var(--t-lively) var(--e-lively) both; }
+#view.entra .bud-extra { animation: cresce-dx var(--t-move) var(--e-out) var(--t-lively) both; }
+#view.entra :is(.bud-limit, .bud-mark) { animation: dissolvi var(--t-fast) linear var(--t-lively) both; }
+
+/* Schede riempite (fondi con un target, rate, debiti con rimborsi): la parte piena cresce da zero entrando */
+#view.entra .riempi { animation: riempi-cresce var(--t-lively) var(--e-lively) both; }
+
+/* Righe dei movimenti (view-mese.js, renderBody): dopo un'aggiunta il fondo lampeggia una volta in --surface-2,
+   dopo una modifica in una tinta del verde acqua; arrivando da un link un contorno --primary di 2 px compare e
+   svanisce due volte (--t-highlight in tutto) */
+.row.lampo-nuovo { animation: lampo-nuovo var(--t-spring) linear; }
+.lampo { animation: lampo var(--t-move) linear; }
+.row.evidenzia { animation: evidenzia var(--t-highlight) linear; }
+@keyframes lampo-nuovo { from { background-color: var(--surface-2); } }
+/* un velo interno, così lampeggiano anche le schede riempite, il cui fondo è un gradiente */
+@keyframes lampo { from { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--primary) 16%, transparent); } }
+@keyframes evidenzia {
+  0%, 50%, 100% { box-shadow: inset 0 0 0 2px transparent; }
+  25%, 75% { box-shadow: inset 0 0 0 2px var(--primary); }
 }
-@keyframes dlg-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+
+/* Calendario: entrando nel mese (o nella vista) le caselle compaiono riga per riga, a --t-stagger l'una dall'altra;
+   il colore delle caselle entra dopo la griglia, così si vede prima la struttura e poi i saldi; il cerchio di oggi
+   scala da 0,6. Il contorno del giorno scelto compare in dissolvenza (transizione su .cal-day). */
+:is(#view, #mese-body).entra .cal-day { animation: dissolvi var(--t-move) linear both; animation-delay: calc(var(--r, 0) * var(--t-stagger)); }
+:is(#view, #mese-body).entra .cal-day.tinta {
+  animation: dissolvi var(--t-move) linear both, cal-tinta var(--t-move) linear both;
+  animation-delay: calc(var(--r, 0) * var(--t-stagger)), calc(var(--r, 0) * var(--t-stagger) + var(--t-move));
+}
+@keyframes cal-tinta { from { background-color: var(--surface-2); } }
+:is(#view, #mese-body).entra .cal-day.today .cal-n { animation: oggi var(--t-move) var(--e-spring) both; animation-delay: calc(var(--r, 0) * var(--t-stagger)); }
+@keyframes oggi { from { transform: scale(.6); } }
+
+/* Apertura in altezza (ui.apriChiudi): durante l'animazione il contenitore diventa una griglia con una sola riga,
+   che passa da 0fr a 1fr; il suo unico figlio non ha padding verticale e viene tagliato. A riposo il contenitore
+   torna normale (aperto) o nascosto con [hidden] (chiuso). Durata e curva arrivano da ui.js come variabili. */
+.apri { display: grid !important; grid-template-rows: 0fr;
+  transition: grid-template-rows var(--apri-t, var(--t-move)) var(--apri-e, var(--e-out)); }
+.apri.aperto { grid-template-rows: 1fr; }
+.apri > * { min-height: 0; overflow: hidden; }
+
+/* Grafici (charts.js, «Animazioni»): un grafico .pre si anima la prima volta che entra nello schermo (.go); con .seen
+   compare già completo (già animato in questa pagina, ridisegno automatico). Le barre crescono dalla base in cascata
+   da sinistra (molla viva); le linee si disegnano da sinistra (pathLength="1") e l'area entra dopo, in dissolvenza. */
+.chart.pre:not(.go) .bar { transform: scaleY(0); }
+.chart.go:not(.seen) .bar { animation: cresce-su var(--t-lively) var(--e-lively) both; animation-delay: calc(min(var(--i, 0), 8) * var(--t-stagger)); }
+.chart .stroke[pathLength] { stroke-dasharray: 1; }
+.chart.pre:not(.go) .stroke[pathLength] { stroke-dashoffset: 1; }
+.chart.pre:not(.go) :is(.area, .stack, .dot.pt) { opacity: 0; }
+.chart.go:not(.seen) .stroke[pathLength] { animation: traccia var(--t-draw) var(--e-out) both; }
+.chart.go:not(.seen) :is(.area, .stack, .dot.pt) { animation: dissolvi var(--t-move) linear both; animation-delay: calc(var(--t-draw) / 2); }
+@keyframes traccia { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* il punto scelto e la sua linea di guida scorrono da un punto all'altro (charts.bindTimeHover li sposta con transform) */
+.chart .dot.total, .chart .cross { transition: transform var(--t-fast) var(--e-out); }
+/* anello: la fetta indicata (tooltip, classe .tip-su di ui.setupTooltips) si ingrossa di 3 px, le altre si attenuano */
+.donut .slice { stroke-width: var(--sw); transition: opacity var(--t-fast) linear, stroke-width var(--t-fast) var(--e-out); }
+.donut .slice.tip-su { stroke-width: calc(var(--sw) + 3px); }
+.donut:has(.slice.tip-su) .slice:not(.tip-su) { opacity: .45; }
+/* tooltip: compare scalando da 0,9 con una dissolvenza (l'animazione riparte ogni volta che smette di essere nascosto) */
+.tip { transform-origin: 50% 100%; animation: tip-entra var(--t-tip) var(--e-out); }
+@keyframes tip-entra { from { opacity: 0; transform: scale(.9); } }
+
+/* Finestre (ui.modal): sul telefono salgono dal basso a molla, su desktop scalano da 0,94; il velo entra in
+   dissolvenza. I pannelli della barra in alto si espandono dal pulsante che li apre, come i calendari su schermo
+   largo (--orig = punto del pulsante, impostato in JavaScript). L'uscita la fa una copia (.dlg-fantasma, .dlg-velo). */
+.modal::backdrop { animation: dissolvi var(--t-fast) linear; }
+.modal.panel { transform-origin: var(--orig, 50% 0); animation: dlg-espandi var(--t-spring) var(--e-spring), dissolvi var(--t-fast) linear; }
+@media (max-width: 899.98px) {
+  .modal:not(.panel) { animation: foglio-su var(--t-spring) var(--e-spring); }
+}
+@media (min-width: 900px) {
+  .modal:not(.panel) { animation: dlg-scala var(--t-move) var(--e-spring), dissolvi var(--t-fast) linear; }
+  .modal.picker { transform-origin: var(--orig, 50% 50%); animation: dlg-espandi var(--t-spring) var(--e-spring), dissolvi var(--t-fast) linear; }
+}
+@keyframes foglio-su { from { transform: translateY(100%); } }
+@keyframes dlg-scala { from { transform: scale(.94); } }
+@keyframes dlg-espandi { from { transform: scale(.7); } }
+.dlg-fantasma { position: fixed; inset: auto; margin: 0 !important; max-height: none !important; max-width: none !important;
+  overflow: hidden; pointer-events: none; animation: none !important; z-index: 70; }
+.modal.panel.dlg-fantasma { transform-origin: var(--orig, 50% 0); }
+.dlg-fantasma::backdrop, .dlg-velo::backdrop { background: none; backdrop-filter: none; animation: none; }
+.dlg-velo { position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: hidden;
+  background: var(--scrim); backdrop-filter: blur(2px); pointer-events: none; z-index: 69; }
+/* striscia in cima ai fogli del telefono: trascinandola in basso la finestra si chiude (ui.modal) */
+.maniglia { display: none; }
+@media (max-width: 899.98px) {
+  .modal:not(.panel):not(.sheet) > .maniglia { display: block; position: absolute; top: 0; left: 25%; right: 25%; height: 1.6rem;
+    touch-action: none; cursor: grab; }
+  .maniglia::after { content: ''; position: absolute; left: 50%; top: .4rem; width: 32px; height: 4px; margin-left: -16px;
+    border-radius: var(--r-pill); background: var(--outline); }
+}
+
+/* Cambio di tema (view-aspetto.applyTheme): per un momento sfondi, testi e bordi passano al nuovo colore */
+:root.cambio-tema, :root.cambio-tema *, :root.cambio-tema *::before, :root.cambio-tema *::after {
+  transition: background-color var(--t-move) linear, color var(--t-move) linear, border-color var(--t-move) linear,
+    fill var(--t-move) linear, stroke var(--t-move) linear !important; }
+
+/* Movimento ridotto: niente spostamenti, scale, rimbalzi, conteggi né cascate (anche le animazioni fatte in
+   JavaScript da ui.js si fermano). Restano solo dissolvenze brevi, dove il contenuto altrimenti "salterebbe":
+   chi le vuole aggiunge la classe .rm-dissolvenza. Grafici e barre compaiono già al valore finale. */
+@keyframes dissolvenza { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .rm-dissolvenza { animation: dissolvenza var(--t-reduced) linear both !important; }
+}
+
 
 /* Avanzamento a riquadro pieno, come le schede di Google Health: la scheda stessa è la barra.
    --p = quota piena (0–100%), --c = colore; il resto della scheda ha una tinta più leggera dello stesso colore.
@@ -1449,11 +1629,11 @@ select:not(#_) { -webkit-appearance: none; appearance: none; padding-right: 2.4r
 .field .stepper { display: flex; }
 .field .stepper input { flex: 1; width: auto; }
 .st-btn { flex: none; width: 44px; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; color: var(--text);
-  background: var(--field-bg, var(--surface-2)); transition: border-radius .2s var(--spring), background-color .15s; }
+  background: var(--field-bg, var(--surface-2)); transition: border-radius var(--t-move) var(--e-spring), background-color var(--t-fast) linear; }
 .st-btn:first-child { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
 .st-btn:last-child { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
 .st-btn:hover { background: color-mix(in srgb, var(--text) 7%, var(--field-bg, var(--surface-2))); }
-.st-btn:active { border-radius: var(--r-s); }
+.st-btn:active { border-radius: var(--r-s); transition-duration: var(--t-press); transition-timing-function: var(--e-out); }
 .st-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .card .sw-row { background: var(--surface-2); margin: .3rem 0 .9rem; }
 .gr-count.solo { gap: 0; padding-left: .5rem; padding-right: .5rem; }
@@ -1463,8 +1643,8 @@ select:not(#_) { -webkit-appearance: none; appearance: none; padding-right: 2.4r
 /* Apertura di una torta (catstats.setPieOpen): le voci entrano in cascata e il riempimento cresce da zero.
    --p è registrata come percentuale, così si può animare (dove il browser non lo permette, le schede compaiono piene). */
 @property --p { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
-.catbars.pie-entra > li { animation: gr-entra .4s var(--spring) both; animation-delay: calc(var(--i, 0) * 35ms); }
-.catbars.pie-entra .riempi { animation: riempi-cresce .8s var(--spring) both; animation-delay: calc(var(--i, 0) * 35ms + 120ms); }
+.catbars.entra > li { animation: gr-entra var(--t-spring) var(--e-spring) both; animation-delay: calc(min(var(--i, 0), 8) * var(--t-stagger)); }
+.catbars.entra .riempi { animation: riempi-cresce var(--t-lively) var(--e-lively) both; animation-delay: calc((min(var(--i, 0), 8) + 4) * var(--t-stagger)); }
 @keyframes riempi-cresce { from { --p: 0%; } }
 
 /* ---------- Investimenti (view-investimenti.js) ---------- */

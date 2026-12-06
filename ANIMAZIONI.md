@@ -23,6 +23,17 @@ Da aggiungere a `palette.css`, dentro `:root`:
 --t-lively: 550ms;   /* molla viva: barre e grafici */
 --t-stagger: 30ms;   /* ritardo tra un elemento e il successivo */
 
+/* durate di casi particolari (i tempi indicati qui sotto per singoli elementi) */
+--t-exit: 80ms;            /* uscita lampo: anteprima di un gruppo che si apre */
+--t-tip: 100ms;            /* comparsa del tooltip dei grafici */
+--t-reduced: 100ms;        /* dissolvenze che restano con il movimento ridotto */
+--t-shake: 300ms;          /* campo che si scuote per un errore */
+--t-count-update: 350ms;   /* importo che conta dal vecchio al nuovo valore */
+--t-count: 500ms;          /* importo che conta da zero al primo ingresso */
+--t-draw: 600ms;           /* anelli e linee che si disegnano */
+--t-spin: 1200ms;          /* un giro della freccia durante la sincronizzazione */
+--t-highlight: 1200ms;     /* contorno del movimento evidenziato da un link */
+
 /* curve */
 --e-out: cubic-bezier(0.2, 0, 0, 1);       /* entrata decisa, arrivo morbido */
 --e-in: cubic-bezier(0.3, 0, 1, 1);        /* uscita */
@@ -41,7 +52,27 @@ Da aggiungere a `palette.css`, dentro `:root`:
 }
 ```
 
-Nei componenti si usano solo queste variabili: nessuna durata o curva scritta a mano.
+Nei componenti si usano solo queste variabili: nessuna durata o curva scritta a mano. Anche quando un elemento qui sotto indica un tempo in millisecondi si usa la variabile corrispondente. Il prefisso `--t-` è condiviso con i colori delle tipologie degli investimenti (`--t-azione`, `--t-etf`…): una nuova durata non deve avere il nome di una tipologia.
+
+## Funzioni condivise (`js/ui.js`)
+
+- `durata('--t-move')` e `curva('--e-spring')`: leggono le variabili per le animazioni fatte in JavaScript (millisecondi e stringa per `element.animate`; senza `linear()` la curva ripiega su `--e-out`).
+- `anima(el, keyframes, { durata, curva, ritardo, fill })`: `element.animate` con le variabili; restituisce `null` (e non anima) con il movimento ridotto o durante un ridisegno automatico. `cascata(elementi, keyframes, opz)` e `ritardoCascata(i)` applicano `--t-stagger` ai primi 8 elementi.
+- `senzaAnimazioni(fn)`: esegue un ridisegno automatico senza animazioni (lo usa `main.js` dopo un pull e dopo la generazione di ricorrenti e rate). `animazioniAttive()` dice se in questo momento si può animare.
+- `ingresso(el, dir)`: animazioni d'ingresso in CSS (pagina, mese, vista, periodo). `el` riceve la classe `.entra` (e `data-entra` con il verso: `avanti`, `indietro`…) e la perde quando sono finite; le regole d'ingresso in `style.css` valgono solo sotto `.entra`, così un ridisegno successivo non le fa ripartire.
+- `flip(contenitore, cambia, { sel, chiave, entra, esce })`: tecnica FLIP per le liste che cambiano ordine, perdono o guadagnano una riga, anche quando `cambia()` ridisegna tutto con `innerHTML`.
+- `conta(el, da, a, formato, { durata, fine })`: conteggio degli importi principali, con il segno che cambia solo alla fine.
+- `apriChiudi(box, aperto)`: apertura e chiusura in altezza con `grid-template-rows` (classe `.apri` in `style.css`); il contenitore ha un solo figlio senza padding verticale e, chiuso, l'attributo `hidden`.
+- `importoPrincipale(el, chiave, valore, formato, { colore, segno })` e `contaImporti(box)`: gli importi principali dei riquadri (elementi con `data-conta`, `data-val` e, per un saldo, `data-fmt="segno"`) contano da zero quando la pagina entra (`.entra`) e dal valore di prima dopo una modifica; `nuovaPagina()` (in `route()`) li dimentica a ogni cambio di pagina.
+- `lampo(el, classe)` e `lampeggia(box, selettore)`: lampeggio una tantum fatto in CSS (`.lampo`, `.lampo-nuovo`, `.evidenzia`) sull'elemento aggiunto, modificato o raggiunto da un link.
+- `scuoti(el)` ed `errore(campo, messaggio)`: il campo con un errore di compilazione si scuote (con il toast del messaggio).
+- `avviaControlli()`: indicatore che scorre nei gruppi collegati (`.seg` e `[data-scorre]`) e segno degli interruttori; agganciato una volta in `main.js`.
+- In `gruppi.js` anteprima e righe complete di un gruppo stanno in due contenitori (`.gr-pv`, `.gr-ap`) aperti e chiusi con `apriChiudi`; in `budgetui.js` `fotografaBarre` e `animaBarre` fanno passare le barre dei budget dalla larghezza e dal colore di prima.
+- In `view-mese.js` `renderBody(id, come)` sa perché ridisegna (`nuovo`, `modifica`, `link`) e anima di conseguenza; senza `come` (cambio di vista, ricerca, ridisegno automatico) non anima le righe.
+- In `charts.js` ogni grafico è un `svg.pre` con una `key`: si anima la prima volta che entra nello schermo (classe `.go`), e compare già completo (`.seen`) se con la stessa key è già stato animato in questa pagina o durante un ridisegno automatico. `barrePrima(box)` e `adattaBarre(box, prima)` fanno passare le barre da un periodo all'altro (Riepilogo). Il punto scelto di linee e aree si sposta con `transform`, con una transizione.
+- `modal()` anima l'entrata in CSS; l'uscita la fa una copia inerte della finestra (`.dlg-fantasma`, con il velo `.dlg-velo`, nello strato superiore grazie al popover), così il dialog si chiude subito e niente aspetta l'animazione. Sul telefono la striscia `.maniglia` in cima permette di trascinare la finestra in basso per chiuderla. I calendari (`picker`) e i pannelli della barra in alto si espandono dal pulsante che li apre (`--orig`).
+- `toast()` anima entrata e uscita con `anima`; `setupTooltips` segna con `.tip-su` la voce indicata (la fetta dell'anello si ingrossa); `applyTheme(true)` (view-aspetto.js) accende per un momento le transizioni dei colori con la classe `.cambio-tema`.
+- Con il movimento ridotto il CSS spegne tutte le animazioni; la classe `.rm-dissolvenza` tiene una dissolvenza di `--t-reduced` dove serve.
 
 ## Regole tecniche
 

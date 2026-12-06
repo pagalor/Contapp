@@ -1,7 +1,7 @@
 import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import { fmt, fmtEur } from './expr.js';
-import { esc } from './ui.js';
+import { esc, lampeggia } from './ui.js';
 import { ricDialog } from './dialogs.js';
 import * as store from './store.js';
 import * as G from './gruppi.js';
@@ -78,6 +78,6 @@ function bind() {
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="new"]')) { ricDialog({ onDone: redraw }); return; }
     const b = e.target.closest('.ric[data-id]');
-    if (b) ricDialog({ rec: store.get(b.dataset.id), onDone: redraw });
+    if (b) ricDialog({ rec: store.get(b.dataset.id), onDone: () => { redraw(); lampeggia(root, `.ric[data-id="${CSS.escape(b.dataset.id)}"]`); } });
   });
 }

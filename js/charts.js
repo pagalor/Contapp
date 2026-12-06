@@ -1,4 +1,5 @@
 import { fmtEur, fmtEur0 } from './expr.js';
+import { anima, animazioniAttive, conta, ritardoCascata } from './ui.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -23,7 +24,8 @@ const shortNum = (v) => {
 };
 
 // Barre raggruppate. series: [{ name, cls, values[], clsOf? }], labels[]; clsOf(valore) sceglie la classe di ogni barra (es. saldo positivo o negativo)
-export function bars({ width, height = 220, labels, series, onClick }) {
+// Le barre crescono dalla base la prima volta che il grafico compare (vedi «Animazioni» in fondo); key come per donut.
+export function bars({ width, height = 220, labels, series, onClick, key = '' }) {
   const padL = 40, padR = 8, padT = 10, padB = 24;
   const W = Math.max(width, 280), H = height;
   const all = series.flatMap((s) => s.values);
@@ -50,12 +52,13 @@ export function bars({ width, height = 220, labels, series, onClick }) {
     });
     if (i % every === 0) g += `<text class="axis" x="${(gx + series.length * barW / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(lab)}</text>`;
   });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">${g}</svg>`;
+  return `<svg class="chart pre" data-key="${esc(key)}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img">${g}</svg>`;
 }
 
 // Linea con area (es. saldo cumulato). points: [{ label, value }]
 // Il grafico è interattivo (mouse, tocco, frecce): vedi bindTimeHover.
-export function line({ width, height = 200, points, cls = 'line-in' }) {
+// La linea si disegna da sinistra la prima volta che compare, poi entra l'area (vedi «Animazioni» in fondo).
+export function line({ width, height = 200, points, cls = 'line-in', key = '' }) {
   const padL = 46, padR = 10, padT = 12, padB = 24;
   const W = Math.max(width, 280), H = height;
   if (!points.length) return '';
@@ -72,7 +75,7 @@ export function line({ width, height = 200, points, cls = 'line-in' }) {
   }
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(p.value).toFixed(1)}`).join('');
   const area = `${d}L${sx(points.length - 1).toFixed(1)},${sy(Math.max(0, y0))}L${sx(0)},${sy(Math.max(0, y0))}Z`;
-  g += `<path class="area ${cls}" d="${area}"/><path class="stroke ${cls}" d="${d}"/>`;
+  g += `<path class="area ${cls}" d="${area}"/><path class="stroke ${cls}" d="${d}" pathLength="1"/>`;
   const useShort = points.some((p) => p.short !== undefined);
   const every = points.length > 14 ? Math.ceil(points.length / 10) : 1;
   points.forEach((p, i) => {
@@ -83,13 +86,14 @@ export function line({ width, height = 200, points, cls = 'line-in' }) {
   });
   g += `<line class="cross" x1="0" x2="0" y1="${padT}" y2="${H - padB}" hidden/><circle class="dot total ${cls}" r="6" hidden/>`;
   const xs = points.map((_, i) => sx(i).toFixed(1)).join(','), ys = points.map((p) => sy(p.value).toFixed(1)).join(',');
-  return `<svg class="chart interactive" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0"
+  return `<svg class="chart interactive pre" data-key="${esc(key)}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0"
     data-xs="${xs}" data-ys="${ys}">${g}</svg>`;
 }
 
 // Aree impilate su asse temporale reale. points: [{ date: 'YYYY-MM-DD', parts: [{ key, cls, value, name }] }]
 // Il grafico è interattivo: vedi bindTimeHover.
-export function stackedTime({ width, height = 230, points, markers = [] }) {
+// Come line: i bordi delle fasce si disegnano da sinistra, poi entrano le fasce.
+export function stackedTime({ width, height = 230, points, markers = [], key = '' }) {
   const padL = 46, padR = 12, padT = 12, padB = 24;
   const W = Math.max(width, 280), H = height;
   if (!points.length) return '';
@@ -149,13 +153,13 @@ export function stackedTime({ width, height = 230, points, markers = [] }) {
     const down = points.map((p, i) => `L${sx(t[i]).toFixed(1)},${sy(base[i]).toFixed(1)}`).reverse().join('');
     const cls = points[0].parts[k].cls;
     g += `<path class="stack ${cls}" d="${up}${down}Z"/>`;
-    g += `<path class="stroke ${cls}" d="${up}"/>`;
+    g += `<path class="stroke ${cls}" d="${up}" pathLength="1"/>`;
     base = top;
   });
   // linea di guida e punto del valore selezionato (spostati da bindTimeHover)
   g += `<line class="cross" x1="0" x2="0" y1="${padT}" y2="${H - padB}" hidden/><circle class="dot total" r="6" hidden/>`;
   const xs = t.map((ms) => sx(ms).toFixed(1)).join(','), ys = totals.map((v) => sy(v).toFixed(1)).join(',');
-  return `<svg class="chart interactive" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0"
+  return `<svg class="chart interactive pre" data-key="${esc(key)}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" tabindex="0"
     data-xs="${xs}" data-ys="${ys}">${g}</svg>`;
 }
 
@@ -170,8 +174,9 @@ export function bindTimeHover(box, onPick) {
   let cur = null;
   const show = (i) => {
     cur = i;
-    cross.setAttribute('x1', xs[i]); cross.setAttribute('x2', xs[i]);
-    dot.setAttribute('cx', xs[i]); dot.setAttribute('cy', ys[i]);
+    // si sposta con transform, così linea e punto scorrono (transizione in style.css) invece di saltare
+    cross.style.transform = `translateX(${xs[i]}px)`;
+    dot.style.transform = `translate(${xs[i]}px, ${ys[i]}px)`;
     cross.removeAttribute('hidden'); dot.removeAttribute('hidden');
     onPick(i);
   };
@@ -201,8 +206,10 @@ export function bindTimeHover(box, onPick) {
 // finisce con una freccia (.donut-chev) che diventa ▴ quando i dettagli sono aperti.
 // La torta si "chiude" (animazione) la prima volta che compare scorrendo la pagina: vedi animateDonuts.
 // `key` identifica la torta: se è già stata animata in questa pagina, non si ripete a ogni ridisegno.
+// `valore` (il numero scritto in center, in euro interi) fa contare il totale da zero la prima volta che compare.
+// Lo spessore delle fette è in --sw, così la fetta toccata si ingrossa (style.css).
 let donutSeq = 0;
-export function donut({ size = 200, slices, center = '', label = '', sub = '', toggle = false, key = '' }) {
+export function donut({ size = 200, slices, center = '', label = '', sub = '', toggle = false, key = '', valore }) {
   const tot = slices.reduce((s, x) => s + Math.max(0, x.value), 0);
   if (!tot) return '';
   const R = size / 2 - 2, cx = size / 2, cy = size / 2;
@@ -217,7 +224,7 @@ export function donut({ size = 200, slices, center = '', label = '', sub = '', t
     const tip = `${s.label}: ${fmtEur(s.value)} (${(frac * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 })}%)`;
     const b = a + frac * 2 * Math.PI;
     if (vive.length === 1) {
-      g += `<circle class="slice" cx="${cx}" cy="${cy}" r="${rm}" fill="none" style="stroke:${s.color}" stroke-width="${sw}" data-tip="${esc(tip)}"/>`;
+      g += `<circle class="slice" cx="${cx}" cy="${cy}" r="${rm}" fill="none" style="stroke:${s.color};--sw:${sw.toFixed(2)}px" data-tip="${esc(tip)}"/>`;
       break;
     }
     // La fetta si disegna ristretta di k (raggi e lati) e poi si contorna con un tratto largo 2k e giunti tondi:
@@ -230,7 +237,7 @@ export function donut({ size = 200, slices, center = '', label = '', sub = '', t
     if (bi < ai) ai = bi = (a + b) / 2;
     const large = bo - ao > Math.PI ? 1 : 0;
     g += `<path class="slice" d="M${pt(ro, ao)} A${ro},${ro} 0 ${large} 1 ${pt(ro, bo)} L${pt(ri, bi)} A${ri},${ri} 0 ${large} 0 ${pt(ri, ai)} Z"
-      style="fill:${s.color};stroke:${s.color};stroke-width:${(2 * k).toFixed(2)};stroke-linejoin:round" data-tip="${esc(tip)}"/>`;
+      style="fill:${s.color};stroke:${s.color};--sw:${(2 * k).toFixed(2)}px;stroke-linejoin:round" data-tip="${esc(tip)}"/>`;
     a = b;
   }
   const mask = `<mask id="${maskId}"><circle class="donut-sweep" cx="${cx}" cy="${cy}" r="${size / 4}" fill="none" stroke="#fff"
@@ -239,48 +246,82 @@ export function donut({ size = 200, slices, center = '', label = '', sub = '', t
     <g mask="url(#${maskId})">${g}</g>`;
   if (toggle) html += `<circle class="donut-hit" cx="${cx}" cy="${cy}" r="${r0 - 4}" tabindex="0" role="button" aria-expanded="false" aria-label="Mostra o nascondi le voci"/>`;
   const righe = [label && `<tspan class="donut-lab" x="${cx}" dy="0">${esc(label)}</tspan>`,
-    `<tspan class="donut-tot" x="${cx}" dy="${label ? 27 : 0}">${esc(center)}</tspan>`,
+    `<tspan class="donut-tot" x="${cx}" dy="${label ? 27 : 0}"${Number.isFinite(valore) ? ` data-val="${valore}"` : ''}>${esc(center)}</tspan>`,
     (sub || toggle) && `<tspan class="donut-sub" x="${cx}" dy="21">${esc(sub)}${toggle ? `${sub ? ' ' : ''}<tspan class="donut-chev">▾</tspan>` : ''}</tspan>`].filter(Boolean);
   const y0 = cy + 8 - ((label ? 27 : 0) + (righe.length > (label ? 2 : 1) ? 21 : 0)) / 2;
   html += `<text class="donut-txt" x="${cx}" y="${y0.toFixed(1)}" text-anchor="middle">${righe.join('')}</text>`;
   return `<svg class="donut pre" data-key="${esc(key)}" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img">${html}</svg>`;
 }
 
-// Fa partire l'animazione di ogni torta quando entra nello schermo. Si installa una sola volta e
-// osserva la pagina: le torte create dopo (ridisegni, riquadri aperti) vengono trovate da sole.
+// ---------------------------------------------------------------- Animazioni (ANIMAZIONI.md, «Grafici»)
+// Torte, barre e linee (svg con la classe .pre) si animano la prima volta che entrano nello schermo: ricevono .go e
+// le regole di style.css le fanno crescere o disegnare. Con .seen compaiono già complete: grafico con la stessa key
+// già animato in questa pagina (ridisegno dopo una modifica), ridisegno automatico o movimento ridotto.
+// Si installa una sola volta e osserva la pagina: i grafici creati dopo (ridisegni, riquadri aperti) si trovano da soli.
 const animate = new Set();
-function startDonut(svg) {
+function avvia(svg) {
   const key = svg.dataset.key;
-  if (key && animate.has(key)) svg.classList.add('seen'); // già animata in questa pagina: nessun replay
-  else if (key) animate.add(key);
+  const gia = key && animate.has(key);
+  if (key) animate.add(key);
+  if (gia || !animazioniAttive()) { svg.classList.add('seen', 'go'); return; }
   svg.classList.add('go');
+  // il totale al centro della torta conta da zero, come gli importi principali
+  const tot = svg.querySelector('.donut-tot[data-val]');
+  if (tot) conta(tot, 0, Number(tot.dataset.val), fmtEur0);
 }
-function initDonutAnimation() {
+function initAnimazioni() {
   if (typeof document === 'undefined') return;
   const io = 'IntersectionObserver' in window
     ? new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         io.unobserve(e.target);
-        startDonut(e.target);
+        avvia(e.target);
       }
     }, { threshold: 0.35 })
     : null;
   const watch = (el) => {
     if (el.nodeType !== 1) return;
-    const list = el.matches?.('svg.donut.pre') ? [el] : [...(el.querySelectorAll?.('svg.donut.pre') || [])];
+    const list = el.matches?.('svg.pre') ? [el] : [...(el.querySelectorAll?.('svg.pre') || [])];
     for (const s of list) {
-      if (s.dataset.watched) continue;
+      if (s.dataset.watched || s.classList.contains('go')) continue; // .go: già sistemato (adattaBarre)
       s.dataset.watched = '1';
-      // già animata in questa pagina (ridisegno dopo una modifica): si mostra subito, senza lampi
-      if (!io || (s.dataset.key && animate.has(s.dataset.key))) startDonut(s);
+      // già animato in questa pagina o ridisegno automatico: si mostra subito, senza lampi
+      if (!io || (s.dataset.key && animate.has(s.dataset.key)) || !animazioniAttive()) avvia(s);
       else io.observe(s);
     }
   };
   new MutationObserver((muts) => { for (const m of muts) m.addedNodes.forEach(watch); })
     .observe(document.documentElement, { childList: true, subtree: true });
   watch(document.documentElement);
-  // cambiando pagina (mese, anno…) le torte possono animarsi di nuovo
+  // cambiando pagina (mese, anno…) i grafici possono animarsi di nuovo
   window.addEventListener('hashchange', () => animate.clear());
 }
-initDonutAnimation();
+initAnimazioni();
+
+// Cambio di periodo (per esempio da un anno all'altro nel Riepilogo): le barre non ripartono da zero ma passano
+// dall'altezza di prima a quella nuova. barrePrima(box) fotografa le barre prima del ridisegno, adattaBarre(box, prima)
+// le anima dopo. Le barre nuove (più mesi di prima) crescono dalla base.
+export function barrePrima(box) {
+  return [...(box?.querySelectorAll('svg.chart .bar') || [])].map((r) => ({ y: +r.getAttribute('y'), h: +r.getAttribute('height') }));
+}
+export function adattaBarre(box, prima) {
+  const svg = box?.querySelector('svg.chart.pre');
+  if (!svg || !prima?.length || !animazioniAttive()) return;
+  svg.classList.add('go', 'seen'); // niente crescita da zero in CSS
+  if (svg.dataset.key) animate.add(svg.dataset.key);
+  svg.querySelectorAll('.bar').forEach((r, i) => {
+    const y1 = +r.getAttribute('y'), h1 = +r.getAttribute('height');
+    const o = prima[i];
+    if (h1 < 0.5) return;
+    let da = 'scaleY(0)';
+    if (o) {
+      // il bordo che resta fermo (la base) è in basso per le barre positive, in alto per quelle negative (.giu)
+      const giu = r.classList.contains('giu');
+      const sposta = giu ? o.y - y1 : (o.y + o.h) - (y1 + h1);
+      da = `translateY(${sposta.toFixed(1)}px) scaleY(${Math.max(o.h, 0) / h1})`;
+    }
+    anima(r, [{ transform: da }, { transform: 'none' }], { durata: '--t-lively', curva: '--e-lively', fill: 'backwards',
+      ritardo: ritardoCascata(Number(r.style.getPropertyValue('--i')) || 0) });
+  });
+}

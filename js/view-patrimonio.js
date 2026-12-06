@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { parseAmount, fmt, fmtEur, fmtEur0, fmtSigned, plain, round2 } from './expr.js';
-import { esc, $, $$, toast, modal, confirmBox } from './ui.js';
+import { esc, $, $$, toast, modal, confirmBox, contaImporti } from './ui.js';
 import { transferDialog } from './dialogs.js';
 import { dateInput, setPick } from './datepick.js';
 import * as G from './gruppi.js';
@@ -18,7 +18,9 @@ function groupsIn(ids) {
   return M.GRUPPI.map(([g]) => g).filter((g) => M.accounts(true).some((c) => c.data.gruppo === g && ids.has(c.id)));
 }
 
-function draw() {
+// Disegna la pagina; l'importo principale conta (ui.contaImporti)
+function draw() { drawPagina(); contaImporti(root); }
+function drawPagina() {
   const auto = M.autoAttivo();
   root.innerHTML = `
     <section class="patrimonio">
@@ -63,7 +65,7 @@ function autoHTML() {
   return `
     <section class="hero-box pat-hero">
       <p class="hb-label">Patrimonio oggi</p>
-      <p class="hb-num">${fmtEur(pn.totale)}</p>
+      <p class="hb-num" data-conta="patrimonio" data-val="${pn.totale}">${fmtEur(pn.totale)}</p>
       <p class="pat-var"><span class="hb-chip ${varPart >= 0 ? 'hb-pos' : 'hb-neg'}">${fmtSigned(varPart)}</span> dalla partenza del ${fmtDateShort(inizio)}</p>
       ${pn.crediti || pn.debiti || pn.rate ? `<p class="hero-debt"><a href="#debiti">Contando anche ${elenco([pn.crediti ? `i crediti (+${fmtEur(pn.crediti)})` : '',
         pn.debiti ? `i debiti (−${fmtEur(pn.debiti)})` : '', pn.rate ? `le rate da pagare (−${fmtEur(pn.rate)})` : ''])}</a>:
@@ -106,7 +108,7 @@ function ripartizione(groups, tot, inv) {
     size: 200, center: fmtEur0(totPos), label: vInv > 0 ? 'Patrimonio' : 'Fondi', sub: nVoci === 1 ? '1 voce' : vInv > 0 ? `${nVoci} voci` : `${nVoci} gruppi`, toggle: true,
     slices: [...vivi.map((g) => ({ label: M.gruppoNome(g), value: Math.max(0, tot.gruppi[g] || 0), color: `var(--g-${g})` })),
       ...(vInv > 0 ? [{ label: 'Investimenti', value: vInv, color: 'var(--g-invest)' }] : [])],
-    key: 'patrimonio:' + vivi.join('|') + (vInv > 0 ? '|invest' : ''),
+    key: 'patrimonio:' + vivi.join('|') + (vInv > 0 ? '|invest' : ''), valore: Math.round(totPos),
   });
   return `<section class="card pat-rip" aria-label="Ripartizione per gruppo">
     <h2>Ripartizione</h2>
@@ -249,7 +251,7 @@ function updateChart() {
     vals(p);
   };
   chart.innerHTML = C.stackedTime({
-    width: Math.floor(chart.clientWidth || 600), points,
+    width: Math.floor(chart.clientWidth || 600), points, key: `pat-andamento:${points[0].date}:${points[points.length - 1].date}`,
     markers: inizio && hasSnaps ? [{ date: inizio, label: 'calcolo automatico' }] : [],
   });
   C.bindTimeHover(chart, show);

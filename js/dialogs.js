@@ -1,8 +1,8 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox, stepper } from './ui.js';
-import { dayPicker, dateInput, setPick, focusPick } from './datepick.js';
+import { esc, $, $$, modal, toast, confirmBox, stepper, errore, anima, flip } from './ui.js';
+import { dayPicker, dateInput, setPick } from './datepick.js';
 
 const accOptions = (sel, { empty = '' } = {}) =>
   (empty ? `<option value="">${esc(empty)}</option>` : '') +
@@ -22,8 +22,8 @@ export function bindAmount(input, get, set, { dec = 2, show = fmt, raw = plain }
       set(p);
       input.classList.remove('err');
     } catch (e) {
-      toast(e.message);
       input.classList.add('err');
+      errore(input, e.message, { focus: false });
     }
     const v = get();
     input.value = v ? show(v.val) : '';
@@ -163,7 +163,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
   }
 
   function paintTags(focus = false) {
-    $('[data-tags]', f).innerHTML = tagEditorHTML(tags);
+    ridisegnaTag($('[data-tags]', f), tags);
     if (focus) $('[data-tagin]', f).focus();
   }
   function addTags(raw, focus = false) {
@@ -211,20 +211,23 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
   function preview() {
     try {
       const p = parseAmount(f.amt.value);
-      prev.textContent = p && p.espr ? `= ${fmtEur(p.val)}` : '';
+      const testo = p && p.espr ? `= ${fmtEur(p.val)}` : '';
+      // l'anteprima del risultato compare salendo di poco (ANIMAZIONI.md, "Campi")
+      if (testo && !prev.textContent) anima(prev, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { durata: '--t-fast', curva: '--e-out' });
+      prev.textContent = testo;
       f.amt.classList.remove('err');
     } catch { prev.textContent = ''; }
   }
   // Legge e controlla i campi; mostra l'errore e restituisce null se qualcosa non va
   function read() {
     let p;
-    try { p = parseAmount(f.amt.value); } catch (err) { f.amt.classList.add('err'); f.amt.focus(); toast(err.message); return null; }
-    if (!p) { f.amt.classList.add('err'); f.amt.focus(); toast("Scrivi l'importo."); return null; }
+    try { p = parseAmount(f.amt.value); } catch (err) { f.amt.classList.add('err'); errore(f.amt, err.message); return null; }
+    if (!p) { f.amt.classList.add('err'); errore(f.amt, "Scrivi l'importo."); return null; }
     const tg = $('[data-tagin]', f);
     if (tg?.value.trim()) addTags(tg.value);
     const conti = f.acc.value === '__split' ? split : f.acc.value ? [{ c: f.acc.value }] : [];
     if (f.acc.value === '__split' && Math.abs(round2(p.val - split.reduce((n, x) => n + (x.val || 0), 0))) >= 0.005) {
-      f.acc.focus(); toast("L'importo è cambiato: ripeti la divisione tra i fondi."); return null;
+      errore(f.acc, "L'importo è cambiato: ripeti la divisione tra i fondi."); return null;
     }
     return {
       y: cur.y, m: cur.m, d: cur.d, tipo: t(), espr: p.espr, val: p.val, desc: f.desc.value.trim(),
@@ -330,7 +333,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
     let p = null;
     try { p = parseAmount(f.amt.value); } catch (err) { toast(err.message); }
     f.acc.innerHTML = accOpts(split ? null : '');
-    if (!p) { f.amt.classList.add('err'); f.amt.focus(); toast("Scrivi prima l'importo."); return; }
+    if (!p) { f.amt.classList.add('err'); errore(f.amt, "Scrivi prima l'importo."); return; }
     splitEditor({ id: null, data: { val: p.val, tipo: t(), desc: f.desc.value.trim(), conti: split || [] } }, (conti) => {
       split = conti.length > 1 ? conti : null;
       f.acc.innerHTML = accOpts(conti.length === 1 ? conti[0].c : null);
@@ -406,8 +409,8 @@ export function transferDialog({ rec = null, da = '', a = '', val = null, date =
   f.addEventListener('submit', (e) => {
     if (e.submitter?.value !== 'save' && e.submitter) return;
     f.val.blur();
-    if (!amount || !(amount.val > 0)) { e.preventDefault(); toast("Indica un importo maggiore di zero."); return; }
-    if (f.da.value === f.a.value) { e.preventDefault(); toast('Scegli due fondi diversi.'); return; }
+    if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, "Indica un importo maggiore di zero."); return; }
+    if (f.da.value === f.a.value) { e.preventDefault(); errore(f.a, 'Scegli due fondi diversi.'); return; }
     const [y, m, d] = f.date.value.split('-').map(Number);
     store.save('trasf', rec ? rec.id : store.newId(), {
       y, m, d, da: f.da.value, a: f.a.value, val: amount.val, espr: amount.espr,
@@ -442,7 +445,7 @@ export function adjustDialog(contId, onDone) {
   f.addEventListener('submit', (e) => {
     if (e.submitter?.value !== 'save' && e.submitter) return;
     f.val.blur();
-    if (!reale) { e.preventDefault(); toast('Scrivi il saldo reale.'); return; }
+    if (!reale) { e.preventDefault(); errore(f.val, 'Scrivi il saldo reale.'); return; }
     const delta = round2(reale.val - attuale);
     if (Math.abs(delta) < 0.005) { toast('Il saldo era già corretto.'); return; }
     store.save('rett', store.newId(), { date: M.todayIso(), c: contId, delta, note: f.note.value.trim() || null });
@@ -452,9 +455,17 @@ export function adjustDialog(contId, onDone) {
 }
 
 // --- Editor dei tag (chip) dentro un contenitore ---
+// Ridisegna l'editor dei tag di una finestra: i tag aggiunti scalano da 0,8, quelli tolti si stringono e gli altri
+// scorrono (ANIMAZIONI.md, "Righe e liste")
+function ridisegnaTag(box, tags) {
+  flip(box, () => { box.innerHTML = tagEditorHTML(tags); }, {
+    sel: '.tag[data-tag]', chiave: (el) => el.dataset.tag, durata: '--t-fast', esce: true,
+    entra: (el) => anima(el, [{ transform: 'scale(.8)', opacity: 0 }, { transform: 'none', opacity: 1 }], { durata: '--t-fast', curva: '--e-spring' }),
+  });
+}
 export function tagEditorHTML(tags = []) {
   return `<div class="tags-edit">
-    ${tags.map((t) => `<span class="tag">#${esc(t)}<button type="button" data-rmtag="${esc(t)}" aria-label="Togli ${esc(t)}">×</button></span>`).join('')}
+    ${tags.map((t) => `<span class="tag" data-tag="${esc(t.toLowerCase())}">#${esc(t)}<button type="button" data-rmtag="${esc(t)}" aria-label="Togli ${esc(t)}">×</button></span>`).join('')}
     <input data-tagin list="dl-tags" placeholder="${tags.length ? 'Altro tag' : 'Aggiungi un tag, es. Parigi 2026'}" autocomplete="off" enterkeyhint="done">
   </div>`;
 }
@@ -584,10 +595,10 @@ export function ricDialog({ rec = null, seed = null, onDone } = {}) {
   f.addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'save') return;
     document.activeElement?.blur?.();
-    if (!amount || !(amount.val > 0)) { e.preventDefault(); toast('Indica un importo maggiore di zero.'); return; }
-    if (!f.desc.value.trim()) { e.preventDefault(); toast('Scrivi una descrizione.'); return; }
-    if (!f.inizio.value) { e.preventDefault(); toast('Indica la prima scadenza.'); return; }
-    if (f.fine.value && f.fine.value < f.inizio.value) { e.preventDefault(); toast("L'ultima scadenza non può essere prima della prima."); return; }
+    if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, 'Indica un importo maggiore di zero.'); return; }
+    if (!f.desc.value.trim()) { e.preventDefault(); errore(f.desc, 'Scrivi una descrizione.'); return; }
+    if (!f.inizio.value) { e.preventDefault(); errore(f.inizio, 'Indica la prima scadenza.'); return; }
+    if (f.fine.value && f.fine.value < f.inizio.value) { e.preventDefault(); errore(f.fine, "L'ultima scadenza non può essere prima della prima."); return; }
     const ogni = Math.min(99, Math.max(1, Math.floor(Number(f.ogni.value)) || 1));
     const changed = scheduleChanged();
     const ieri = new Date(); ieri.setDate(ieri.getDate() - 1);
@@ -733,7 +744,7 @@ export function rateDialog({ rec = null, seed = null, modello = 'custom', onDone
     f.sub.innerHTML = '<option value="">Nessuna</option>' + list.map((x) => `<option value="${x.id}"${x.id === d.sub ? ' selected' : ''}>${esc(x.data.nome)}</option>`).join('');
   }
   function paintTags(focus = false) {
-    $('[data-tags]', f).innerHTML = tagEditorHTML(tags);
+    ridisegnaTag($('[data-tags]', f), tags);
     if (focus) $('[data-tagin]', f).focus();
   }
   function addTags(raw, focus = false) {
@@ -842,7 +853,7 @@ export function rateDialog({ rec = null, seed = null, modello = 'custom', onDone
     document.activeElement?.blur?.();
     const tg = $('[data-tagin]', f);
     if (tg?.value.trim()) addTags(tg.value);
-    const err = (msg, el) => { toast(msg); if (el?.dataset?.pick) focusPick(el); else el?.focus(); };
+    const err = (msg, el) => errore(el, msg);
     if (!f.desc.value.trim()) return err('Scrivi una descrizione.', f.desc);
     if (!(prezzo?.val > 0)) return err('Indica il prezzo del bene.', f.prezzo);
     if (!(rata?.val > 0)) return err("Indica l'importo della rata.", f.rata);
@@ -921,9 +932,9 @@ export function chiusuraDialog(p, tipo, onDone) {
     e.preventDefault();
     if (e.submitter && e.submitter.value !== 'ok') return;
     document.activeElement?.blur?.();
-    if (!f.date.value || f.date.value > oggi) { toast('Scegli una data di oggi o passata.'); focusPick(f.date); return; }
+    if (!f.date.value || f.date.value > oggi) { errore(f.date, 'Scegli una data di oggi o passata.'); return; }
     const val = amount?.val ?? 0;
-    if (val < 0 || (!reso && !(val > 0))) { toast(reso ? 'Il rimborso non può essere negativo.' : 'Indica quanto hai pagato.'); f.val.focus(); return; }
+    if (val < 0 || (!reso && !(val > 0))) { errore(f.val, reso ? 'Il rimborso non può essere negativo.' : 'Indica quanto hai pagato.'); return; }
     const args = { data: f.date.value, val, espr: amount?.espr || null, fondo: f.fondo.value };
     if (reso) M.resoPiano(p.id, args); else M.saldaPiano(p.id, args);
     dlg.close();

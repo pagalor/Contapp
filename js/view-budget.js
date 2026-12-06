@@ -2,10 +2,10 @@ import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import * as store from './store.js';
 import { fmt, fmtEur } from './expr.js';
-import { esc, $, modal, toast, confirmBox } from './ui.js';
+import { esc, $, modal, toast, confirmBox, errore, lampeggia } from './ui.js';
 import { bindAmount } from './dialogs.js';
 import { monthInput, yearInput } from './datepick.js';
-import { rowHTML, rowVuotaHTML } from './budgetui.js';
+import { rowHTML, rowVuotaHTML, fotografaBarre, animaBarre } from './budgetui.js';
 
 let root;
 
@@ -20,7 +20,9 @@ export function redraw() { if (root && root.isConnected) draw(); }
 
 const meseDi = (ym) => { const [y, m] = ym.split('-').map(Number); return `${M.MESI[m - 1].toLowerCase()} ${y}`; };
 
-function draw() {
+// Disegna la pagina; dopo una modifica le barre passano dalla larghezza e dal colore di prima
+function draw() { const prima = fotografaBarre(root); drawPagina(); animaBarre(root, prima); }
+function drawPagina() {
   const t = new Date();
   const items = M.budgets({ tutti: true }).map((b) => {
     if (!M.budgetValido(b)) return rowVuotaHTML(b, 'Categoria o sottocategoria eliminata: modificalo o eliminalo');
@@ -43,7 +45,7 @@ function bind() {
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="new"]')) { budgetDialog({ onDone: redraw }); return; }
     const b = e.target.closest('.bud[data-id]');
-    if (b) budgetDialog({ rec: store.get(b.dataset.id), onDone: redraw });
+    if (b) budgetDialog({ rec: store.get(b.dataset.id), onDone: () => { redraw(); lampeggia(root, `.bud[data-id="${CSS.escape(b.dataset.id)}"]`); } });
   });
 }
 
@@ -154,9 +156,9 @@ function budgetDialog({ rec = null, onDone } = {}) {
     document.activeElement?.blur?.();
     const su = f.su.value, rif = rifCorrente();
     if (su !== 'tot' && !rif) { e.preventDefault(); toast(su === 'tag' ? 'Scrivi il nome del tag.' : 'Scegli a cosa si riferisce il budget.'); return; }
-    if (!amount || !(amount.val > 0)) { e.preventDefault(); toast('Indica un importo maggiore di zero.'); return; }
+    if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, 'Indica un importo maggiore di zero.'); return; }
     let da = periodo === 'anno' ? `${Math.floor(Number(f.daY.value))}-01` : f.da.value;
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(da)) { e.preventDefault(); toast('Indica da quando vale.'); return; }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(da)) { e.preventDefault(); errore(periodo === 'anno' ? f.daY : f.da, 'Indica da quando vale.'); return; }
     const data = { ...d, su, rif, periodo, riporto: f.riporto.checked };
     if (cambiato()) Object.assign(data, M.budgetConValore(rec || { data: {} }, da, amount));
     store.save('budg', rec ? rec.id : store.newId(), data);

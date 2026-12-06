@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, saldoCls, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox } from './ui.js';
+import { esc, $, $$, modal, toast, confirmBox, errore, lampeggia } from './ui.js';
 import { dateInput } from './datepick.js';
 import * as G from './gruppi.js';
 
@@ -42,7 +42,7 @@ function draw() {
         <div><dt>Saldo</dt><dd class="${saldoCls(t.netto)}">${t.netto >= 0 ? '+' : '−'}${fmtEur(Math.abs(t.netto))}</dd></div>
       </dl>
       ${rateBox()}
-      <nav class="chips" aria-label="Filtro">
+      <nav class="chips" aria-label="Filtro" data-scorre>
         ${[['aperti', 'Da saldare'], ['saldati', 'Saldati'], ['tutti', 'Tutti']].map(([k, n]) =>
           `<button class="chip${k === f ? ' on' : ''}" data-filter="${k}">${n}</button>`).join('')}
       </nav>
@@ -202,8 +202,8 @@ function editor(rec) {
   f.addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'save') return;
     document.activeElement?.blur?.();
-    if (!amount || !(amount.val > 0)) { e.preventDefault(); toast("Indica un importo maggiore di zero."); return; }
-    if (!f.persona.value.trim()) { e.preventDefault(); toast('Indica la persona.'); return; }
+    if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, "Indica un importo maggiore di zero."); return; }
+    if (!f.persona.value.trim()) { e.preventDefault(); errore(f.persona, 'Indica la persona.'); return; }
     const data = {
       ...d, persona: f.persona.value.trim(), desc: f.desc.value.trim(), val: amount.val, espr: amount.espr,
       data: f.data.value, fondo: f.fondo ? f.fondo.value : d.fondo || '', note: f.note.value.trim() || null,
@@ -212,5 +212,6 @@ function editor(rec) {
     store.save('debt', rec ? rec.id : store.newId(), data);
     toast(isNew ? 'Registrato' : 'Aggiornato');
     draw();
+    if (!isNew) lampeggia(root, `.debt[data-id="${CSS.escape(rec.id)}"]`);
   });
 }
