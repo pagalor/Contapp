@@ -91,6 +91,41 @@
   --r-m: 20px;      /* angoli esterni dei blocchi e dei riquadri */
   --r-l: 28px;      /* riquadri principali e finestre */
   --r-pill: 999px;  /* capsule: pulsanti, barre, navigazione */
+
+  /* movimento (ANIMAZIONI.md): uguale nei due temi. Nei componenti, CSS e JavaScript, si usano solo queste
+     variabili, nessuna durata o curva scritta a mano (in JavaScript si leggono con ui.durata e ui.curva) */
+  /* durate */
+  --t-press: 120ms;    /* pressione e rilascio */
+  --t-fast: 180ms;     /* colori, opacità, piccoli stati */
+  --t-move: 320ms;     /* spostamenti brevi, selezioni */
+  --t-spring: 450ms;   /* molla: pannelli, gruppi, finestre */
+  --t-lively: 550ms;   /* molla viva: barre e grafici */
+  --t-stagger: 30ms;   /* ritardo tra un elemento e il successivo */
+  /* durate di casi particolari */
+  --t-exit: 80ms;            /* uscita lampo: anteprima di un gruppo che si apre */
+  --t-tip: 100ms;            /* comparsa del tooltip dei grafici */
+  --t-reduced: 100ms;        /* dissolvenze che restano con il movimento ridotto */
+  --t-shake: 300ms;          /* campo che si scuote per un errore */
+  --t-count-update: 350ms;   /* importo che conta dal vecchio al nuovo valore */
+  --t-count: 500ms;          /* importo che conta da zero al primo ingresso */
+  --t-draw: 600ms;           /* anelli e linee che si disegnano */
+  --t-spin: 1200ms;          /* un giro della freccia durante la sincronizzazione */
+  --t-highlight: 1200ms;     /* contorno del movimento evidenziato da un link */
+
+  /* curve */
+  --e-out: cubic-bezier(0.2, 0, 0, 1);       /* entrata decisa, arrivo morbido */
+  --e-in: cubic-bezier(0.3, 0, 1, 1);        /* uscita */
+  --e-spring: var(--e-out);                  /* ripiego per i browser senza linear() */
+  --e-lively: var(--e-out);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* molla composta: supera l'arrivo dell'1% */
+    --e-spring: linear(0, 0.032, 0.109, 0.211, 0.323, 0.434, 0.539, 0.633, 0.715, 0.785, 0.842, 0.888, 0.924, 0.952, 0.972, 0.987, 0.997, 1.004, 1.008, 1.01, 1.011, 1.011, 1.01, 1.009, 1.008, 1.007, 1.005, 1.004, 1);
+    /* molla viva: supera l'arrivo del 9%, per barre e grafici */
+    --e-lively: linear(0, 0.059, 0.199, 0.377, 0.559, 0.724, 0.86, 0.962, 1.032, 1.074, 1.092, 1.094, 1.085, 1.07, 1.052, 1.036, 1.021, 1.009, 1.001, 0.995, 0.992, 0.991, 0.991, 0.992, 0.994, 0.996, 0.997, 0.998, 1);
+  }
 }
 
 @media (prefers-color-scheme: dark) {

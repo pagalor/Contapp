@@ -893,9 +893,6 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
   .cmp-tbl td:first-child { overflow-wrap: break-word; }
   .split-row { grid-template-columns: minmax(0, 1fr) 6.5rem 30px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-}
 
 /* ---------- Barra della pagina mese ---------- */
 .toolbar { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; }
@@ -1393,7 +1390,24 @@ a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 .gruppo.gr-attenuato:hover, .gruppo.gr-attenuato:focus-within { opacity: .85; }
 .gr-attenuato .ric.done, .gr-attenuato .piano.done { opacity: 1; }
 
-/* ---------- Movimento ---------- */
+/* ---------- Movimento (ANIMAZIONI.md) ---------- */
+/* Apertura in altezza (ui.apriChiudi): durante l'animazione il contenitore diventa una griglia con una sola riga,
+   che passa da 0fr a 1fr; il suo unico figlio non ha padding verticale e viene tagliato. A riposo il contenitore
+   torna normale (aperto) o nascosto con [hidden] (chiuso). Durata e curva arrivano da ui.js come variabili. */
+.apri { display: grid !important; grid-template-rows: 0fr;
+  transition: grid-template-rows var(--apri-t, var(--t-move)) var(--apri-e, var(--e-out)); }
+.apri.aperto { grid-template-rows: 1fr; }
+.apri > * { min-height: 0; overflow: hidden; }
+
+/* Movimento ridotto: niente spostamenti, scale, rimbalzi, conteggi né cascate (anche le animazioni fatte in
+   JavaScript da ui.js si fermano). Restano solo dissolvenze brevi, dove il contenuto altrimenti "salterebbe":
+   chi le vuole aggiunge la classe .rm-dissolvenza. Grafici e barre compaiono già al valore finale. */
+@keyframes dissolvenza { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .rm-dissolvenza { animation: dissolvenza var(--t-reduced) linear both !important; }
+}
+
 @media (min-width: 900px) {
   .modal:not(.panel) { animation: dlg-in .34s var(--spring); }
 }

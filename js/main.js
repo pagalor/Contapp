@@ -18,7 +18,7 @@ import * as demo from './demo.js';
 import * as pannelli from './pannelli.js';
 import * as dispositivi from './dispositivi.js';
 import * as gruppi from './gruppi.js';
-import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper } from './ui.js';
+import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, senzaAnimazioni } from './ui.js';
 import { fmtEur } from './expr.js';
 
 const checkTargetsSoon = debounce(() => { checkTargets(); checkBudgets(); }, 400);
@@ -140,15 +140,18 @@ function refreshAfterRemote() {
   const typing = ae && view().contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.id !== 'q';
   if (typing || document.querySelector('dialog[open]')) { pendingRemote = true; return; }
   pendingRemote = false;
-  if (current === 'mese' || current === 'cerca' || current === 'tag') vMese.renderBody();
-  else if (current === 'riepilogo') vRie.redraw();
-  else if (current === 'patrimonio') vPat.redraw();
-  else if (current === 'conto') route();
-  else if (current === 'investimenti' || current === 'investimento') vInv.redraw();
-  else if (current === 'debiti') vDebiti.redraw();
-  else if (current === 'ricorrenti') vRic.redraw();
-  else if (current === 'rate') vRate.redraw();
-  else if (current === 'budget') vBudget.redraw();
+  // ridisegno automatico: nessuna animazione (ANIMAZIONI.md, "Niente animazioni sui ridisegni automatici")
+  senzaAnimazioni(() => {
+    if (current === 'mese' || current === 'cerca' || current === 'tag') vMese.renderBody();
+    else if (current === 'riepilogo') vRie.redraw();
+    else if (current === 'patrimonio') vPat.redraw();
+    else if (current === 'conto') route();
+    else if (current === 'investimenti' || current === 'investimento') vInv.redraw();
+    else if (current === 'debiti') vDebiti.redraw();
+    else if (current === 'ricorrenti') vRic.redraw();
+    else if (current === 'rate') vRate.redraw();
+    else if (current === 'budget') vBudget.redraw();
+  });
 }
 
 // Aggiunge i movimenti ricorrenti e le rate arrivati a scadenza. Dopo l'avvio avvisa e aggiorna la vista.

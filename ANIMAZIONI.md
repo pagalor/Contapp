@@ -23,6 +23,17 @@ Da aggiungere a `palette.css`, dentro `:root`:
 --t-lively: 550ms;   /* molla viva: barre e grafici */
 --t-stagger: 30ms;   /* ritardo tra un elemento e il successivo */
 
+/* durate di casi particolari (i tempi indicati qui sotto per singoli elementi) */
+--t-exit: 80ms;            /* uscita lampo: anteprima di un gruppo che si apre */
+--t-tip: 100ms;            /* comparsa del tooltip dei grafici */
+--t-reduced: 100ms;        /* dissolvenze che restano con il movimento ridotto */
+--t-shake: 300ms;          /* campo che si scuote per un errore */
+--t-count-update: 350ms;   /* importo che conta dal vecchio al nuovo valore */
+--t-count: 500ms;          /* importo che conta da zero al primo ingresso */
+--t-draw: 600ms;           /* anelli e linee che si disegnano */
+--t-spin: 1200ms;          /* un giro della freccia durante la sincronizzazione */
+--t-highlight: 1200ms;     /* contorno del movimento evidenziato da un link */
+
 /* curve */
 --e-out: cubic-bezier(0.2, 0, 0, 1);       /* entrata decisa, arrivo morbido */
 --e-in: cubic-bezier(0.3, 0, 1, 1);        /* uscita */
@@ -41,7 +52,18 @@ Da aggiungere a `palette.css`, dentro `:root`:
 }
 ```
 
-Nei componenti si usano solo queste variabili: nessuna durata o curva scritta a mano.
+Nei componenti si usano solo queste variabili: nessuna durata o curva scritta a mano. Anche quando un elemento qui sotto indica un tempo in millisecondi si usa la variabile corrispondente. Il prefisso `--t-` è condiviso con i colori delle tipologie degli investimenti (`--t-azione`, `--t-etf`…): una nuova durata non deve avere il nome di una tipologia.
+
+## Funzioni condivise (`js/ui.js`)
+
+- `durata('--t-move')` e `curva('--e-spring')`: leggono le variabili per le animazioni fatte in JavaScript (millisecondi e stringa per `element.animate`; senza `linear()` la curva ripiega su `--e-out`).
+- `anima(el, keyframes, { durata, curva, ritardo, fill })`: `element.animate` con le variabili; restituisce `null` (e non anima) con il movimento ridotto o durante un ridisegno automatico. `cascata(elementi, keyframes, opz)` e `ritardoCascata(i)` applicano `--t-stagger` ai primi 8 elementi.
+- `senzaAnimazioni(fn)`: esegue un ridisegno automatico senza animazioni (lo usa `main.js` dopo un pull e dopo la generazione di ricorrenti e rate). `animazioniAttive()` dice se in questo momento si può animare.
+- `ingresso(el, dir)`: animazioni d'ingresso in CSS (pagina, mese, vista, periodo). `el` riceve la classe `.entra` (e `data-entra` con il verso: `avanti`, `indietro`…) e la perde quando sono finite; le regole d'ingresso in `style.css` valgono solo sotto `.entra`, così un ridisegno successivo non le fa ripartire.
+- `flip(contenitore, cambia, { sel, chiave, entra, esce })`: tecnica FLIP per le liste che cambiano ordine, perdono o guadagnano una riga, anche quando `cambia()` ridisegna tutto con `innerHTML`.
+- `conta(el, da, a, formato, { durata, fine })`: conteggio degli importi principali, con il segno che cambia solo alla fine.
+- `apriChiudi(box, aperto)`: apertura e chiusura in altezza con `grid-template-rows` (classe `.apri` in `style.css`); il contenitore ha un solo figlio senza padding verticale e, chiuso, l'attributo `hidden`.
+- Con il movimento ridotto il CSS spegne tutte le animazioni; la classe `.rm-dissolvenza` tiene una dissolvenza di `--t-reduced` dove serve.
 
 ## Regole tecniche
 

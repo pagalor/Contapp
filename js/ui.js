@@ -208,6 +208,229 @@ export function setupTooltips() {
   addEventListener('scroll', hide, { passive: true });
 }
 
+// ---------------------------------------------------------------- movimento (ANIMAZIONI.md)
+// Funzioni condivise per le animazioni. Durate e curve si leggono sempre dalle variabili di palette.css.
+// Nessuna animazione parte se l'utente ha chiesto il movimento ridotto o durante un ridisegno automatico
+// (sincronizzazione, generazione di ricorrenti e rate): vedi senzaAnimazioni.
+
+const radice = () => getComputedStyle(document.documentElement);
+const durate = new Map();
+// Durata di una variabile (per esempio '--t-move') in millisecondi
+export function durata(nome) {
+  if (!durate.has(nome)) {
+    const v = radice().getPropertyValue(nome).trim();
+    const n = parseFloat(v);
+    durate.set(nome, Number.isFinite(n) ? (/\d\s*s$/.test(v) && !/ms$/.test(v) ? n * 1000 : n) : 0);
+  }
+  return durate.get(nome);
+}
+// Curva di una variabile (per esempio '--e-spring'), come stringa per element.animate; se il browser non conosce
+// linear() nelle animazioni da JavaScript si ripiega su --e-out
+const curve = new Map();
+export function curva(nome) {
+  if (!curve.has(nome)) {
+    let v = radice().getPropertyValue(nome).trim();
+    try { document.documentElement.animate([], { easing: v }).cancel(); }
+    catch { v = nome === '--e-out' ? undefined : curva('--e-out'); }
+    curve.set(nome, v || undefined); // undefined: la curva predefinita del browser
+  }
+  return curve.get(nome);
+}
+
+const mqRidotto = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const ridotto = () => !!mqRidotto?.matches;
+
+// Ridisegni automatici: fn gira senza animazioni (e senza le animazioni d'ingresso già in corso nella pagina).
+// Il silenzio dura fino al secondo fotogramma dopo, così copre anche ciò che fn rimanda a requestAnimationFrame.
+let quiete = 0, quieteFrame = 0;
+export function senzaAnimazioni(fn) {
+  quiete++; quieteFrame++;
+  for (const el of document.querySelectorAll('.entra')) el.classList.remove('entra');
+  try { return fn(); }
+  finally {
+    quiete--;
+    requestAnimationFrame(() => requestAnimationFrame(() => { quieteFrame--; }));
+  }
+}
+// true se in questo momento si può animare
+export const animazioniAttive = () => !quiete && !quieteFrame && !ridotto();
+
+// Animazione di un elemento con le variabili dell'app: opz.durata e opz.curva sono nomi di variabili
+// ('--t-move', '--e-spring'), opz.ritardo un numero di millisecondi (già calcolato da variabili).
+// Restituisce l'Animation, oppure null se non si anima (movimento ridotto, ridisegno automatico).
+export function anima(el, keyframes, { durata: d = '--t-move', curva: c = '--e-out', ritardo = 0, fill = 'none', id = '' } = {}) {
+  if (!el?.animate || !animazioniAttive()) return null;
+  const a = el.animate(keyframes, conCurva({ duration: durata(d), delay: ritardo, fill }, c));
+  if (id) a.id = id;
+  return a;
+}
+function conCurva(opz, c) { const e = curva(c); if (e) opz.easing = e; return opz; }
+// Ferma le animazioni con un certo id già in corso su un elemento (una nuova azione parte dallo stato attuale)
+function ferma(el, id) {
+  for (const a of el.getAnimations?.() || []) if (a.id === id) a.cancel();
+}
+
+// Ritardo della cascata per l'elemento i: --t-stagger l'uno dall'altro, dal nono tutti insieme
+export const ritardoCascata = (i, passo = '--t-stagger') => Math.min(i, 8) * durata(passo);
+// Fa entrare una serie di elementi in cascata con gli stessi keyframes
+export function cascata(elementi, keyframes, opz = {}) {
+  [...elementi].forEach((el, i) => anima(el, keyframes, { fill: 'backwards', ...opz, ritardo: (opz.ritardo || 0) + ritardoCascata(i) }));
+}
+
+// Animazioni d'ingresso di una pagina, di un mese, di una vista o di un periodo, fatte in CSS: el riceve la classe
+// .entra (le regole in style.css animano solo sotto .entra) e la perde quando le animazioni sono finite, così un
+// ridisegno successivo non le fa ripartire. dir: 'avanti', 'indietro', 'su' o 'giu' (data-entra), per il verso.
+export function ingresso(el, dir = '') {
+  if (!el) return;
+  el.classList.remove('entra');
+  if (!animazioniAttive()) return;
+  if (dir) el.dataset.entra = dir; else delete el.dataset.entra;
+  void el.offsetWidth;
+  el.classList.add('entra');
+  const tok = (el._ingresso = (el._ingresso || 0) + 1);
+  requestAnimationFrame(() => {
+    const finite = el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+    Promise.allSettled(finite.map((a) => a.finished)).then(() => { if (el._ingresso === tok) fineIngresso(el); });
+  });
+}
+// Toglie le animazioni d'ingresso (per esempio prima di un ridisegno dovuto a un'azione nella pagina)
+export function fineIngresso(el) { el?.classList.remove('entra'); }
+
+// FLIP per le liste: fotografa la posizione degli elementi con chiave dentro contenitore, esegue cambia() (che può
+// ridisegnare tutto con innerHTML) e anima ogni elemento ritrovato dalla vecchia posizione alla nuova.
+// opz.sel: selettore degli elementi da seguire (predefinito [data-id]); opz.chiave(el): la loro chiave;
+// opz.entra(el): chiamata per gli elementi nuovi; opz.esce: gli elementi spariti svaniscono e si stringono al loro
+// posto (una copia, dentro il nuovo contenitore con le stesse classi) mentre gli altri scorrono.
+// Gli elementi annidati (un gruppo e le sue righe) si muovono una volta sola: il figlio non ripete lo spostamento
+// del genitore. Restituisce quello che restituisce cambia().
+export function flip(contenitore, cambia, { sel = '[data-id]', chiave = (el) => el.dataset.id, entra, esce = false,
+  durata: d = '--t-move', curva: c = '--e-out' } = {}) {
+  if (!contenitore || !animazioniAttive()) return cambia();
+  const prima = new Map();
+  for (const el of contenitore.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width || r.height) prima.set(chiave(el), { el, r, genitore: el.parentElement });
+  }
+  const esito = cambia();
+  const dopo = new Map();
+  for (const el of contenitore.querySelectorAll(sel)) {
+    const r = el.getBoundingClientRect();
+    if (r.width || r.height) dopo.set(chiave(el), { el, r });
+  }
+  // spostamento di ogni elemento ritrovato, meno quello già fatto dal suo antenato con chiave
+  const delta = new Map();
+  for (const [k, n] of dopo) {
+    const o = prima.get(k);
+    if (o) delta.set(n.el, { x: o.r.left - n.r.left, y: o.r.top - n.r.top });
+  }
+  for (const [el, dl] of delta) {
+    let a = el.parentElement;
+    while (a && a !== contenitore && !delta.has(a)) a = a.parentElement;
+    const da = a && a !== contenitore ? delta.get(a) : null;
+    const x = dl.x - (da ? da.x : 0), y = dl.y - (da ? da.y : 0);
+    ferma(el, 'flip');
+    if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) continue;
+    anima(el, [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { durata: d, curva: c, id: 'flip' });
+  }
+  if (entra) for (const [k, n] of dopo) if (!prima.has(k)) entra(n.el);
+  if (esce) for (const [k, o] of prima) if (!dopo.has(k)) fantasma(contenitore, o, d);
+  return esito;
+}
+// Copia di un elemento sparito che svanisce e si stringe dove si trovava. Va nel nuovo contenitore con le stesse
+// classi del vecchio (così mantiene il suo aspetto); se non c'è più, l'elemento sparisce senza animazione.
+function fantasma(contenitore, { el, r, genitore }, d) {
+  if (!genitore?.className) return;
+  const cls = '.' + [...genitore.classList].map((c) => CSS.escape(c)).join('.');
+  // si cerca il contenitore con le stesse classi dentro l'antenato con id più vicino che esiste ancora
+  let anc = genitore, nuovo = null;
+  while (anc && anc !== contenitore && !nuovo) {
+    if (anc.id) { const a = contenitore.querySelector('#' + CSS.escape(anc.id)); nuovo = a?.matches(cls) ? a : a?.querySelector(cls); }
+    anc = anc.parentElement;
+  }
+  nuovo ||= contenitore.querySelectorAll(cls).length === 1 ? contenitore.querySelector(cls) : null;
+  if (!nuovo) return;
+  const gr = nuovo.getBoundingClientRect();
+  const g = el.cloneNode(true);
+  g.removeAttribute('id');
+  g.setAttribute('aria-hidden', 'true');
+  g.inert = true;
+  Object.assign(g.style, { position: 'absolute', left: (r.left - gr.left) + 'px', top: (r.top - gr.top + nuovo.scrollTop) + 'px',
+    width: r.width + 'px', height: r.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '0', boxSizing: 'border-box' });
+  if (getComputedStyle(nuovo).position === 'static') { nuovo.style.position = 'relative'; g._pos = true; }
+  nuovo.appendChild(g);
+  const a = anima(g, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { durata: d, curva: '--e-out', fill: 'forwards' });
+  const via = () => { g.remove(); if (g._pos && !nuovo.querySelector(':scope > [aria-hidden="true"][inert]')) nuovo.style.position = ''; };
+  if (a) a.finished.then(via, via); else via();
+}
+
+// Conteggio di un importo principale: il testo di el va da `da` ad `a` con --e-out. formato(v) scrive il numero.
+// Il segno resta quello di partenza fino alla fine (si conta il valore assoluto); alla fine si scrive formato(a) e si
+// chiama fine(), dove chi chiama cambia il colore. Se un conteggio è già in corso riparte dal numero mostrato.
+// opz.durata: '--t-count' (primo ingresso, da zero) oppure '--t-count-update' (modifica dell'utente).
+const conteggi = new WeakMap();
+export function conta(el, da, a, formato, { durata: d = '--t-count', fine } = {}) {
+  if (!el) return;
+  const prec = conteggi.get(el);
+  if (prec) { prec.anim.cancel(); da = prec.valore; conteggi.delete(el); }
+  const chiudi = () => { conteggi.delete(el); el.textContent = formato(a); fine?.(); };
+  if (!animazioniAttive() || !Number.isFinite(da) || !Number.isFinite(a) || Math.abs(a - da) < 0.005) { chiudi(); return; }
+  // un'animazione senza keyframes fa da orologio: il suo avanzamento è già passato per la curva
+  const anim = document.documentElement.animate([], conCurva({ duration: durata(d) }, '--e-out'));
+  const segno = Math.sign(da) || 1;
+  const m0 = Math.abs(da), m1 = Math.abs(a);
+  const stato = { anim, valore: da };
+  conteggi.set(el, stato);
+  const passo = () => {
+    if (conteggi.get(el) !== stato) return;
+    const p = anim.effect.getComputedTiming().progress;
+    if (p == null || anim.playState === 'finished') { chiudi(); return; }
+    stato.valore = segno * (m0 + (m1 - m0) * p);
+    el.textContent = formato(stato.valore);
+    requestAnimationFrame(passo);
+  };
+  anim.finished.then(() => { if (conteggi.get(el) === stato) chiudi(); }, () => {});
+  requestAnimationFrame(passo);
+}
+
+// Apertura in altezza (gruppi, voci extra di una riga, pannelli a scomparsa): box è un contenitore con un solo
+// figlio senza padding verticale; chiuso ha [hidden]. Durante l'animazione diventa una griglia (.apri, in style.css)
+// la cui riga passa da 0fr a 1fr (o al contrario), senza misurare altezze. Si può invertire a metà.
+// Apertura: --t-spring con --e-spring; chiusura: --t-move con --e-out (si possono cambiare con opz).
+// Restituisce una Promise che si risolve a fine animazione.
+export function apriChiudi(box, aperto, { durata: d, curva: c } = {}) {
+  if (!box) return Promise.resolve();
+  const tok = (box._apri = (box._apri || 0) + 1);
+  const pulisci = () => { box.classList.remove('apri', 'aperto'); box.style.removeProperty('--apri-t'); box.style.removeProperty('--apri-e'); box.inert = false; };
+  const animando = box.classList.contains('apri');
+  if (!animazioniAttive()) { pulisci(); box.hidden = !aperto; return Promise.resolve(); }
+  if (!animando && box.hidden === !aperto) return Promise.resolve();
+  box.style.setProperty('--apri-t', `var(${d || (aperto ? '--t-spring' : '--t-move')})`);
+  box.style.setProperty('--apri-e', `var(${c || (aperto ? '--e-spring' : '--e-out')})`);
+  if (!animando) {
+    // punto di partenza: chiuso (0fr) per aprire, aperto (1fr) per chiudere
+    box.hidden = false;
+    box.classList.add('apri');
+    box.classList.toggle('aperto', !aperto);
+    void box.offsetHeight;
+  }
+  box.inert = !aperto; // il focus non finisce su ciò che si sta chiudendo
+  box.classList.toggle('aperto', aperto);
+  return new Promise((ok) => {
+    const fine = (e) => {
+      if (e && (e.target !== box || e.propertyName !== 'grid-template-rows')) return;
+      box.removeEventListener('transitionend', fine);
+      clearTimeout(t);
+      if (box._apri !== tok) { ok(); return; }
+      pulisci();
+      box.hidden = !aperto;
+      ok();
+    };
+    box.addEventListener('transitionend', fine);
+    // riserva, se transitionend non arriva (elemento tolto dalla pagina)
+    const t = setTimeout(fine, durata(d || (aperto ? '--t-spring' : '--t-move')) + durata('--t-fast'));
+  });
+}
+
 export function debounce(fn, ms) {
   let t;
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
