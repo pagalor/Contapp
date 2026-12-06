@@ -7,7 +7,7 @@ import * as sync from './sync.js';
 import * as demo from './demo.js';
 import * as store from './store.js';
 import * as D from './dispositivi.js';
-import { esc, $, modal, confirmBox, promptBox } from './ui.js';
+import { esc, $, modal, confirmBox, promptBox, anima } from './ui.js';
 
 const ICO = {
   sync: '<path d="M7.2 18.5h10a4.3 4.3 0 0 0 .7-8.55 6.2 6.2 0 0 0-11.6-1.1A4.9 4.9 0 0 0 7.2 18.5z"/>',
@@ -70,12 +70,27 @@ function statoTesto(st, lungo = false) {
   return st.msg || '';
 }
 
+// Icona della sincronizzazione (ANIMAZIONI.md, "Sincronizzazione"): durante l'invio la freccia gira (CSS, --t-spin);
+// quando riesce la spunta si disegna; con un problema (frase da sbloccare, errore) la nuvola oscilla una volta;
+// senza connessione cambia solo il colore, in dissolvenza (CSS). Al primo disegno non si anima niente.
+function animaSync(btn, prima, dopo) {
+  if (!prima || prima === dopo) return;
+  if (dopo === 'ok') anima($('.ck', btn), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { durata: '--t-move', curva: '--e-out' });
+  if (dopo === 'locked' || dopo === 'error') {
+    const r = (g) => ({ transform: `rotate(${g}deg)` });
+    anima($('svg', btn), [r(0), r(-10), r(8), r(0)], { durata: '--t-move', curva: '--e-out' });
+  }
+}
+
 function paintSync() {
   const btn = $('#sync-ind');
   if (!btn) return;
   const st = sync.getStatus();
   const txt = statoTesto(st);
+  const prima = btn.dataset.dipinto ? btn.dataset.state : '';
   btn.dataset.state = demo.attiva ? 'off' : st.state;
+  btn.dataset.dipinto = '1';
+  animaSync(btn, prima, btn.dataset.state);
   btn.title = txt;
   btn.setAttribute('aria-label', 'Sincronizzazione: ' + txt);
   $('.sync-txt', btn).textContent = txt;

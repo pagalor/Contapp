@@ -258,9 +258,13 @@ export const animazioniAttive = () => !quiete && !quieteFrame && !ridotto();
 // Animazione di un elemento con le variabili dell'app: opz.durata e opz.curva sono nomi di variabili
 // ('--t-move', '--e-spring'), opz.ritardo un numero di millisecondi (già calcolato da variabili).
 // Restituisce l'Animation, oppure null se non si anima (movimento ridotto, ridisegno automatico).
-export function anima(el, keyframes, { durata: d = '--t-move', curva: c = '--e-out', ritardo = 0, fill = 'none', id = '' } = {}) {
+// opz.pseudo anima uno pseudo-elemento ('::before', '::after').
+export function anima(el, keyframes, { durata: d = '--t-move', curva: c = '--e-out', ritardo = 0, fill = 'none', id = '', pseudo } = {}) {
   if (!el?.animate || !animazioniAttive()) return null;
-  const a = el.animate(keyframes, conCurva({ duration: durata(d), delay: ritardo, fill }, c));
+  const opz = conCurva({ duration: durata(d), delay: ritardo, fill }, c);
+  if (pseudo) opz.pseudoElement = pseudo;
+  let a;
+  try { a = el.animate(keyframes, opz); } catch { return null; }
   if (id) a.id = id;
   return a;
 }
@@ -428,6 +432,86 @@ export function apriChiudi(box, aperto, { durata: d, curva: c } = {}) {
     box.addEventListener('transitionend', fine);
     // riserva, se transitionend non arriva (elemento tolto dalla pagina)
     const t = setTimeout(fine, durata(d || (aperto ? '--t-spring' : '--t-move')) + durata('--t-fast'));
+  });
+}
+
+// Campo che si scuote in orizzontale per un errore di compilazione: 3 oscillazioni di 4 px in --t-shake
+export function scuoti(el) {
+  if (!el) return;
+  ferma(el, 'scuoti');
+  const x = (v) => ({ transform: `translateX(${v}px)` });
+  anima(el, [{ transform: 'none' }, x(-4), x(4), x(-4), x(4), x(-4), x(4), { transform: 'none' }], { durata: '--t-shake', curva: '--e-out', id: 'scuoti' });
+}
+// Errore di compilazione in una finestra: toast con il messaggio, cursore sul campo e campo che si scuote.
+// Per i campi data, mese e anno (input nascosto con data-pick) si usa il pulsante che mostra il valore.
+// focus: false quando il cursore ha appena lasciato il campo.
+export function errore(campo, msg, { focus = true } = {}) {
+  if (msg) toast(msg);
+  const vis = campo?.dataset?.pick ? campo.nextElementSibling : campo;
+  if (!vis) return;
+  if (focus) vis.focus();
+  scuoti(vis);
+}
+
+// Controlli, da agganciare una volta all'avvio (main.js):
+// - gruppi collegati (.seg) e filtri a chip con [data-scorre]: quando cambia la voce scelta un indicatore pieno
+//   scorre dalla vecchia alla nuova (--t-move, --e-spring), anche se chi gestisce il clic ridisegna il gruppo
+//   (lo si ritrova dalla sua aria-label). Se parte un altro cambio a metà, riparte dal punto in cui si trova.
+// - interruttori (input.switch): cambiando stato il segno (spunta o ×) si scopre da sinistra a destra (--t-fast).
+const GRUPPI_SCELTA = '.seg, [data-scorre]';
+const SCELTA = ':scope > [aria-pressed="true"], :scope > .on';
+function ritaglio(voce, box) {
+  const r = voce.getBoundingClientRect(), b = box.getBoundingClientRect();
+  return { x: r.left - b.left - box.clientLeft + box.scrollLeft, y: r.top - b.top - box.clientTop + box.scrollTop, w: r.width, h: r.height,
+    raggio: getComputedStyle(voce).borderRadius, colore: getComputedStyle(voce, '::before').backgroundColor };
+}
+const inset = (c, W, H) => `inset(${c.y}px ${W - c.x - c.w}px ${H - c.y - c.h}px ${c.x}px round ${c.raggio})`;
+function scorriScelta(box, da, a) {
+  const W = box.scrollWidth, H = box.scrollHeight;
+  box.querySelector(':scope > .scelta-ind')?.remove();
+  const ind = document.createElement('span');
+  ind.className = 'scelta-ind';
+  ind.setAttribute('aria-hidden', 'true');
+  Object.assign(ind.style, { width: W + 'px', height: H + 'px', background: a.colore });
+  box.appendChild(ind);
+  box.classList.add('scorre');
+  const anim = anima(ind, [{ clipPath: da.clip || inset(da, W, H), backgroundColor: da.colore }, { clipPath: inset(a, W, H), backgroundColor: a.colore }],
+    { durata: '--t-move', curva: '--e-spring' });
+  // alla fine lo sfondo vero della voce compare sotto l'indicatore, che si toglie quando è comparso
+  const via = () => {
+    if (ind.parentNode !== box) return;
+    box.classList.remove('scorre');
+    setTimeout(() => ind.remove(), durata('--t-fast'));
+  };
+  if (anim) anim.finished.then(via, () => {}); else via();
+}
+export function avviaControlli() {
+  document.addEventListener('click', (e) => {
+    const voce = e.target.closest?.('button, a');
+    const box = voce?.parentElement;
+    if (!box?.matches(GRUPPI_SCELTA) || !animazioniAttive()) return;
+    const prima = box.querySelector(SCELTA);
+    if (!prima || prima === voce) return;
+    // punto di partenza: la voce scelta, oppure l'indicatore dove si trova adesso
+    const ind = box.querySelector(':scope > .scelta-ind');
+    const da = ritaglio(prima, box);
+    if (ind) { const cs = getComputedStyle(ind); da.clip = cs.clipPath; da.colore = cs.backgroundColor; }
+    const etichetta = box.getAttribute('aria-label');
+    requestAnimationFrame(() => {
+      const nuovo = box.isConnected ? box
+        : etichetta ? document.querySelector(`:is(${GRUPPI_SCELTA})[aria-label="${CSS.escape(etichetta)}"]`) : null;
+      const dopo = nuovo?.querySelector(SCELTA);
+      if (!dopo || (nuovo === box && dopo === prima)) return;
+      nuovo.classList.remove('scorre'); // per leggere il colore vero della voce nuova (scorriScelta lo rimette)
+      const a = ritaglio(dopo, nuovo);
+      if (Math.abs(a.x - da.x) < 1 && Math.abs(a.y - da.y) < 1 && !da.clip) return;
+      scorriScelta(nuovo, da, a);
+    });
+  }, true);
+  document.addEventListener('change', (e) => {
+    const sw = e.target;
+    if (!sw.matches?.('input.switch')) return;
+    anima(sw, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { durata: '--t-fast', curva: '--e-out', pseudo: '::after' });
   });
 }
 

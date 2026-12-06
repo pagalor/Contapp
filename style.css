@@ -72,7 +72,7 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-btn, .avatar-btn {
   font: inherit; color: var(--text); background: none; border: 0; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem;
   height: 48px; min-width: 48px; border-radius: var(--r-pill); position: relative;
-  transition: background-color .2s, border-radius .35s var(--spring);
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .sync-btn { justify-self: start; padding: 0 .7rem; }
 .avatar-btn { justify-self: end; justify-content: center; width: 48px; background: var(--surface-2); }
@@ -83,7 +83,7 @@ html.demo .topbar { padding-top: .6rem; }
 /* con il pannello aperto il pulsante ha lo sfondo pieno, come l'avatar */
 .sync-btn[aria-expanded="true"] { background: var(--surface-2); }
 .sync-btn svg, .avatar-btn svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.sync-txt { display: none; font-size: .86rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; }
+.sync-txt { transition: color var(--t-fast) linear; display: none; font-size: .86rem; font-weight: 600; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 18rem; }
 /* Stato della sincronizzazione: una variante della nuvola per stato (off: nuvola semplice; ok: spunta; pending: freccia in su;
    syncing: freccia che gira; locked: lucchetto, in ambra; offline: nuvola barrata, in ambra; error: punto esclamativo, in rosso) */
 .sync-btn .v { display: none; }
@@ -92,7 +92,10 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-btn .lk { stroke-width: 1.5; }
 .sync-btn:is([data-state="locked"], [data-state="offline"]), .sync-btn:is([data-state="locked"], [data-state="offline"]) .sync-txt { color: var(--warn); }
 .sync-btn[data-state="error"], .sync-btn[data-state="error"] .sync-txt { color: var(--out); }
-.sync-btn .rot { transform-box: fill-box; transform-origin: center; animation: sync-giro 1s linear infinite; }
+.sync-btn .rot { transform-box: fill-box; transform-origin: center; animation: sync-giro var(--t-spin) linear infinite; }
+/* la spunta si disegna quando la sincronizzazione riesce (pannelli.paintSync); la nuvola oscilla una volta se c'è un problema */
+.sync-btn .ck { stroke-dasharray: 1; }
+.sync-btn svg { transform-origin: 50% 60%; }
 @keyframes sync-giro { to { transform: rotate(360deg); } }
 
 .sync-dot, .target-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--text-3); }
@@ -103,10 +106,15 @@ html.demo .topbar { padding-top: .6rem; }
 .sync-dot[data-state="error"], [data-state="error"] > .sync-dot { background: var(--out-bar); }
 .sync-dot[data-state="locked"], [data-state="locked"] > .sync-dot { background: var(--warn-bar); }
 .target-dot[hidden] { display: none; }
+/* Cambio di pagina (main.js, scorriNav): la capsula della voce attiva scorre dalla vecchia alla nuova.
+   Durante lo scorrimento la voce nuova non ha lo sfondo: lo disegna .nav-ind, sotto l'icona e il testo. */
+.nav-ind { position: absolute; pointer-events: none; border-radius: var(--r-pill); background: var(--primary); }
+.nav.scorre a.on, .nav.scorre a.on svg { background: transparent; }
+@media (max-width: 899.98px) { .nav-ind { background: var(--hero-text); } }
 
 .nav { display: flex; z-index: 20; }
 .nav a { color: var(--text); display: flex; align-items: center; gap: .75rem; position: relative; font-weight: 650; border-radius: var(--r-pill);
-  transition: background-color .2s, color .2s; }
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear; }
 .nav a svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 main { max-width: 1180px; outline: none; }
 main:focus-visible { outline: none; }
@@ -133,7 +141,7 @@ main:focus-visible { outline: none; }
   }
   .nav a { color: var(--dock-icon); flex-direction: column; justify-content: center; flex: 1 1 0; min-width: 0; padding: 0; gap: 3px;
     font-size: .74rem; font-weight: 600; border-radius: var(--r-l); }
-  .nav a svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: var(--r-pill); transition: background-color .2s, color .2s; }
+  .nav a svg { width: 56px; height: 30px; padding: 4px 16px; border-radius: var(--r-pill); transition: background-color var(--t-fast) linear, color var(--t-fast) linear; }
   .nav a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav a.on { color: var(--hero-text); }
   .nav a.on span { font-weight: 750; }
@@ -161,11 +169,15 @@ main:focus-visible { outline: none; }
 /* Pulsante "Nuovo" (solo telefono, pagine del mese): apre la finestra del movimento */
 .fab {
   position: fixed; z-index: 19; right: 16px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);
-  display: inline-flex; align-items: center; gap: .6rem; height: 60px; padding: 0 1.5rem 0 1.25rem; border: 0; cursor: pointer;
+  display: inline-grid; grid-template-columns: auto 1fr; align-items: center; height: 60px; padding: 0 18px; border: 0; cursor: pointer;
   font: 700 1.1rem/1 var(--font); color: var(--on-primary); background: var(--primary); border-radius: var(--r-pill); box-shadow: var(--shadow-2);
-  transition: border-radius .35s var(--spring);
+  transition: grid-template-columns var(--t-move) var(--e-spring), transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .fab:active { border-radius: var(--r-m); }
+/* Scorrendo verso il basso resta solo la penna (main.js aggiunge .compatto): la colonna del testo passa da 1fr a 0fr */
+.fab.compatto { grid-template-columns: auto 0fr; }
+.fab-txt { min-width: 0; overflow: hidden; }
+.fab-txt > span { display: block; padding: 0 6px 0 .6rem; white-space: nowrap; }
 .fab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media (min-width: 900px) {
   .fab { right: clamp(1.2rem, 3vw, 2.5rem); bottom: 1.6rem; }
@@ -205,7 +217,7 @@ p.pan-sub { font-size: .9rem; }
 .sync-page .card > p.muted:last-child { margin-bottom: 0; }
 .sync-page .btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pan-sez { margin: 0 .3rem .55rem; color: var(--text-2); font-size: .9rem; }
-button.blk { font: inherit; border: 0; width: 100%; text-align: left; cursor: pointer; transition: background-color .2s; }
+button.blk { font: inherit; border: 0; width: 100%; text-align: left; cursor: pointer; transition: background-color var(--t-fast) linear; }
 button.blk:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
 .pan-disp b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pan-disp .blk > span.pan-questo { flex: none; padding: .3rem .8rem; border-radius: var(--r-pill); background: var(--surface-2); font-size: .85rem; font-weight: 650; }
@@ -220,7 +232,7 @@ p.blk, .blocks + .blk { border-radius: var(--r-m); }
 .blk b { display: block; font-weight: 650; }
 .blk small { display: block; color: var(--text-2); font-size: .88rem; }
 .blk > span:not(.blk-ico) { flex: 1; min-width: 0; }
-a.blk { cursor: pointer; transition: background-color .2s; }
+a.blk { cursor: pointer; transition: background-color var(--t-fast) linear; }
 a.blk:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
 a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .blk-ico { width: 44px; height: 44px; border-radius: var(--r-s); background: var(--surface-2); display: grid; place-items: center; flex: none; }
@@ -244,7 +256,8 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .btn {
   font: inherit; font-weight: 650; font-size: .95rem; border-radius: var(--r-pill); padding: .45rem 1.15rem; min-height: 40px; cursor: pointer;
   border: 0; background: var(--surface-2); color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
-  white-space: nowrap; text-decoration: none; transition: background-color .2s, color .2s, border-radius .35s var(--spring);
+  white-space: nowrap; text-decoration: none;
+  transition: background-color var(--t-fast) linear, color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 /* Pulsanti: principale (verde acqua), tonale (tutti gli altri), testo (.link-btn). Alla pressione l'angolo si stringe. */
 .btn:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
@@ -257,11 +270,24 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 .btn:disabled { opacity: .5; cursor: default; }
 @media (pointer: coarse) { .btn { min-height: 44px; } .btn.small { min-height: 40px; } }
 .btn-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* Pressione (ANIMAZIONI.md): il pulsante scala a 0,96 e l'angolo si stringe; giù in --t-press con --e-out,
+   su (quando la regola :active smette di valere) in --t-move con la molla, dalle transizioni del pulsante */
+:is(.btn, .fab, .add-row, .pill, .sync-btn, .avatar-btn, .seg > button):active:not(:disabled) {
+  transform: scale(.96); transition-duration: var(--t-press); transition-timing-function: var(--e-out);
+}
+.add-row:active { border-radius: var(--r-m); }
+/* Pulsanti icona (frecce, matita, chiudi): alla pressione un fondo --surface-2 cresce da 0,8 a 1 */
+.icon-btn, .c-more { isolation: isolate; }
+.icon-btn { position: relative; }
+.icon-btn::before, .c-more::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--surface-2);
+  opacity: 0; transform: scale(.8); transition: opacity var(--t-press) linear, transform var(--t-press) var(--e-out); }
+.icon-btn:active::before, .c-more:active::before { opacity: 1; transform: none; }
 .link-btn { font: inherit; font-weight: 600; background: none; border: 0; padding: .3rem 0; color: var(--text); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--outline); }
 .link-btn:hover { text-decoration-color: currentColor; }
 .icon-btn { background: none; border: 0; color: var(--text); width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font-size: 1.3rem; line-height: 1; }
 .icon-btn:hover { background: var(--surface-2); }
 .icon-btn:active { border-radius: var(--r-s); }
+.icon-btn { transition: background-color var(--t-fast) linear, border-radius var(--t-move) var(--e-spring); }
 .icon-btn.small { width: 30px; height: 30px; font-size: 1.05rem; }
 .field { display: flex; flex-direction: column; gap: .35rem; margin: .8rem 0; }
 .field > span { font-size: .82rem; color: var(--text-2); font-weight: 550; }
@@ -271,6 +297,7 @@ a.blk > svg:last-child { width: 20px; height: 20px; color: var(--text-2); }
 }
 .field textarea { resize: vertical; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+input, select, textarea, .tags-edit, .date-btn { transition: border-color var(--t-fast) linear; }
 .amt { text-align: right; font-weight: 600; }
 input.err { border-color: var(--out) !important; }
 .check { display: flex; align-items: center; gap: .55rem; font-size: .9rem; cursor: pointer; }
@@ -283,9 +310,9 @@ input.err { border-color: var(--out) !important; }
 .sw-row small { display: block; color: var(--text-2); font-size: .82rem; margin-top: .1rem; }
 input.switch { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0;
   border-radius: var(--r-pill); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--text-3); cursor: pointer;
-  transition: background-color .2s, box-shadow .2s; }
+  transition: background-color var(--t-fast) linear, box-shadow var(--t-fast) linear; }
 input.switch::before, input.switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%;
-  transition: transform .35s var(--spring), background-color .2s; }
+  transition: transform var(--t-fast) var(--e-spring), background-color var(--t-fast) linear; }
 input.switch::before { background: var(--text-3); }
 input.switch::after { background: var(--surface-2);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 8.5l7 7M15.5 8.5l-7 7' stroke='%23000' stroke-width='2' stroke-linecap='round' fill='none'/%3E%3C/svg%3E") center / 24px no-repeat;
@@ -299,7 +326,6 @@ input.switch:checked::after { background: var(--primary);
 input.switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 input.switch:active::before { transform: scale(1.1); }
 input.switch:checked:active::before { transform: translateX(20px) scale(1.1); }
-@media (prefers-reduced-motion: reduce) { input.switch, input.switch::before, input.switch::after { transition: none; } }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 1rem; }
 .form-grid .field { margin: .5rem 0; }
 .stack { max-width: 460px; }
@@ -385,7 +411,7 @@ details.alert summary { cursor: pointer; }
 .pill {
   font: inherit; font-size: .9rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: .35rem; min-height: 36px;
   background: var(--surface-2); color: var(--text); border: 0; border-radius: var(--r-pill); padding: .3rem .95rem; cursor: pointer; text-decoration: none;
-  transition: background-color .2s, border-radius .35s var(--spring);
+  transition: background-color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
 .pill:active { border-radius: var(--r-s); }
 .pill small { color: var(--text-2); font-weight: 500; }
@@ -482,7 +508,7 @@ a.tag:hover { color: var(--text); border-color: var(--outline); }
 .tags-edit:focus-within { border-color: var(--primary); }
 .warn-text { color: var(--out); font-size: .88rem; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
-.add-row { font: inherit; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-pill); padding: .55rem 1.15rem; margin: .7rem 1rem 1rem; cursor: pointer; text-align: left; min-height: 40px; transition: border-radius .35s var(--spring); }
+.add-row { font: inherit; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-pill); padding: .55rem 1.15rem; margin: .7rem 1rem 1rem; cursor: pointer; text-align: left; min-height: 40px; transition: transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring); }
 .add-row:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 .add-row:active { border-radius: var(--r-m); }
 .card .add-row, .dlg .add-row { margin: .6rem 0 0; }
@@ -796,7 +822,7 @@ details.history[open] > summary { margin-bottom: .8rem; }
 .cat-list > :last-child { border-bottom-left-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
 /* il colore in un cerchio, che apre la finestra dei colori */
 .cat-colore { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; padding: 0;
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--c) 40%, var(--surface)); justify-self: center; transition: transform .25s var(--spring); }
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px color-mix(in srgb, var(--c) 40%, var(--surface)); justify-self: center; transition: transform var(--t-move) var(--e-spring); }
 .cat-colore:hover { transform: scale(1.06); }
 .cat-colore:focus-visible { outline: 2px solid var(--primary); outline-offset: 5px; }
 /* l'emoji in un quadrato tinto del colore della categoria, come le icone delle categorie */
@@ -817,7 +843,7 @@ details.history[open] > summary { margin-bottom: .8rem; }
 .col-anteprima .cat-ico { width: 44px; height: 44px; font-size: 1.25rem; }
 .col-griglia { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .7rem; justify-items: center; padding: .2rem 0 .4rem; }
 .col-cerchio { width: 46px; height: 46px; border-radius: 50%; border: 0; padding: 0; background: var(--c); cursor: pointer; position: relative;
-  transition: transform .25s var(--spring), border-radius .25s var(--spring); }
+  transition: transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring); }
 .col-cerchio:hover { transform: scale(1.08); }
 .col-cerchio:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .col-cerchio.on { border-radius: var(--r-m); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
@@ -898,17 +924,32 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .toolbar { display: flex; gap: .6rem; align-items: center; margin-bottom: 1rem; }
 .toolbar .search { flex: 1; margin: 0; }
 .seg { display: inline-flex; gap: 2px; flex: none; }
-/* Gruppo collegato: elementi accostati a 2 px, angoli esterni a capsula e interni piccoli, il selezionato pieno */
+/* Gruppo collegato: elementi accostati a 2 px, angoli esterni a capsula e interni piccoli, il selezionato pieno.
+   Lo sfondo di ogni voce è disegnato da ::before, sotto il testo: quando cambia la scelta (ui.avviaControlli)
+   un indicatore pieno (.scelta-ind) scorre sopra gli sfondi e sotto i testi, dalla voce vecchia alla nuova.
+   Vale anche per i filtri a chip con [data-scorre]. */
+.seg, [data-scorre] { position: relative; isolation: isolate; }
 .seg button {
-  font: inherit; font-size: .92rem; font-weight: 650; color: var(--text); background: var(--surface-2); border: 0; border-radius: var(--r-xs);
-  padding: .4rem 1.1rem; min-height: 40px; cursor: pointer; transition: background-color .2s, color .2s;
+  font: inherit; font-size: .92rem; font-weight: 650; color: var(--text); background: transparent; border: 0; border-radius: var(--r-xs);
+  padding: .4rem 1.1rem; min-height: 40px; cursor: pointer; position: relative;
+  transition: color var(--t-fast) linear, transform var(--t-move) var(--e-spring), border-radius var(--t-move) var(--e-spring);
 }
-.seg button:first-child { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
-.seg button:last-child { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
-.seg button:only-child { border-radius: var(--r-pill); }
-.seg button:hover { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
+.seg button:first-of-type { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
+.seg button:last-of-type { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
+.seg button:only-of-type { border-radius: var(--r-pill); }
+.seg > button:first-of-type:active:not(:disabled) { border-top-left-radius: var(--r-m); border-bottom-left-radius: var(--r-m); }
+.seg > button:last-of-type:active:not(:disabled) { border-top-right-radius: var(--r-m); border-bottom-right-radius: var(--r-m); }
+.seg button::before, [data-scorre] > .chip::before { content: ''; position: absolute; inset: 0; z-index: -2; border-radius: inherit;
+  background: var(--surface-2); transition: background-color var(--t-fast) linear; }
+[data-scorre] > .chip { position: relative; background: transparent; transition: color var(--t-fast) linear; }
+.seg button:hover::before, [data-scorre] > .chip:hover::before { background: color-mix(in srgb, var(--text) 7%, var(--surface-2)); }
 @media (pointer: coarse) { .seg button { min-height: 44px; } }
-.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.seg button[aria-pressed="true"] { color: var(--on-primary); }
+.seg button[aria-pressed="true"]::before, [data-scorre] > .chip.on::before { background: var(--primary); }
+/* durante lo scorrimento tutte le voci hanno lo sfondo tonale: quello pieno è l'indicatore */
+:is(.seg, [data-scorre]).scorre > *::before { background: var(--surface-2) !important; transition: none; }
+.seg.scorre > button { transform: none !important; }
+.scelta-ind { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; background: var(--primary); }
 .list-opts { display: flex; align-items: center; gap: .7rem; margin: 0 0 .8rem; font-size: .9rem; }
 .seg.wide { display: flex; margin: .4rem 0 .6rem; }
 .seg.wide { align-self: stretch; }
@@ -1048,8 +1089,10 @@ body.has-fab #toast { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 
 .mov-dlg .field > span { font-size: .9rem; }
 .mov-dlg .field input, .mov-dlg .field select { font-size: 1rem; min-height: 3.2rem; padding: .6rem .85rem; border-radius: var(--r-s); width: 100%; }
 .mov-dlg .seg.wide button { min-height: 3rem; font-size: 1rem; }
-.mov-dlg [data-seg="out"][aria-pressed="true"] { background: var(--out-cont); color: var(--on-out-cont); }
-.mov-dlg [data-seg="in"][aria-pressed="true"] { background: var(--in-cont); color: var(--on-in-cont); }
+.mov-dlg [data-seg="out"][aria-pressed="true"] { color: var(--on-out-cont); }
+.mov-dlg [data-seg="out"][aria-pressed="true"]::before { background: var(--out-cont); }
+.mov-dlg [data-seg="in"][aria-pressed="true"] { color: var(--on-in-cont); }
+.mov-dlg [data-seg="in"][aria-pressed="true"]::before { background: var(--in-cont); }
 .mov-dlg .big-amt input { font-size: 2rem; font-weight: 700; min-height: 4rem; text-align: right; letter-spacing: -0.02em; }
 .mov-dlg[data-tipo="in"] .big-amt input { color: var(--in); }
 .mov-dlg[data-tipo="out"] .big-amt input { color: var(--out); }
@@ -1391,6 +1434,15 @@ a.add-row { display: inline-flex; align-items: center; text-decoration: none; }
 .gr-attenuato .ric.done, .gr-attenuato .piano.done { opacity: 1; }
 
 /* ---------- Movimento (ANIMAZIONI.md) ---------- */
+/* Cambio di pagina (ui.ingresso su #view, da main.js): la pagina nuova entra in dissolvenza salendo di 8 px;
+   tra pagina e sottopagina, e cambiando mese o anno, scorre di 24 px in orizzontale (avanti da destra, indietro da sinistra) */
+#view.entra { animation: pagina-su var(--t-move) var(--e-out) both; }
+#view.entra[data-entra="avanti"] { animation-name: pagina-avanti; }
+#view.entra[data-entra="indietro"] { animation-name: pagina-indietro; }
+@keyframes pagina-su { from { opacity: 0; transform: translateY(8px); } }
+@keyframes pagina-avanti { from { opacity: 0; transform: translateX(24px); } }
+@keyframes pagina-indietro { from { opacity: 0; transform: translateX(-24px); } }
+
 /* Apertura in altezza (ui.apriChiudi): durante l'animazione il contenitore diventa una griglia con una sola riga,
    che passa da 0fr a 1fr; il suo unico figlio non ha padding verticale e viene tagliato. A riposo il contenitore
    torna normale (aperto) o nascosto con [hidden] (chiuso). Durata e curva arrivano da ui.js come variabili. */
@@ -1463,11 +1515,11 @@ select:not(#_) { -webkit-appearance: none; appearance: none; padding-right: 2.4r
 .field .stepper { display: flex; }
 .field .stepper input { flex: 1; width: auto; }
 .st-btn { flex: none; width: 44px; display: grid; place-items: center; border: 0; padding: 0; cursor: pointer; color: var(--text);
-  background: var(--field-bg, var(--surface-2)); transition: border-radius .2s var(--spring), background-color .15s; }
+  background: var(--field-bg, var(--surface-2)); transition: border-radius var(--t-move) var(--e-spring), background-color var(--t-fast) linear; }
 .st-btn:first-child { border-radius: var(--r-pill) var(--r-xs) var(--r-xs) var(--r-pill); }
 .st-btn:last-child { border-radius: var(--r-xs) var(--r-pill) var(--r-pill) var(--r-xs); }
 .st-btn:hover { background: color-mix(in srgb, var(--text) 7%, var(--field-bg, var(--surface-2))); }
-.st-btn:active { border-radius: var(--r-s); }
+.st-btn:active { border-radius: var(--r-s); transition-duration: var(--t-press); transition-timing-function: var(--e-out); }
 .st-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .card .sw-row { background: var(--surface-2); margin: .3rem 0 .9rem; }
 .gr-count.solo { gap: 0; padding-left: .5rem; padding-right: .5rem; }

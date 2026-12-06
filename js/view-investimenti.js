@@ -5,7 +5,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { fmt, fmtEur, fmtEur0, fmtSigned, fmtN, plainN } from './expr.js';
-import { esc, $, modal, toast, confirmBox } from './ui.js';
+import { esc, $, modal, toast, confirmBox, errore } from './ui.js';
 import { bindAmount, movDialog } from './dialogs.js';
 import { dateInput } from './datepick.js';
 import { titoloConRitorno } from './pannelli.js';
@@ -342,7 +342,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
     if (e.submitter && e.submitter.value !== 'save') return;
     e.preventDefault();
     const nome = f.nome.value.trim();
-    if (!nome) { f.nome.focus(); toast('Scrivi il nome dello strumento.'); return; }
+    if (!nome) { errore(f.nome, 'Scrivi il nome dello strumento.'); return; }
     const aliquota = leggiPct(f.aliquota.value, 'Tassa');
     if (aliquota === undefined) { f.aliquota.focus(); return; }
     const bond = f.tipo.value === 'bond';
@@ -488,8 +488,8 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
     e.preventDefault();
     document.activeElement?.blur?.();
     if (!d.data) { toast('Scegli la data.'); return; }
-    if (!(qta?.val > 0)) { f.qta.focus(); toast('Scrivi una quantità maggiore di zero.'); return; }
-    if (!(prezzo?.val >= 0)) { f.prezzo.focus(); toast('Scrivi il prezzo.'); return; }
+    if (!(qta?.val > 0)) { errore(f.qta, 'Scrivi una quantità maggiore di zero.'); return; }
+    if (!(prezzo?.val >= 0)) { errore(f.prezzo, 'Scrivi il prezzo.'); return; }
     if ((comm?.val ?? 0) < 0 || (tasse?.val ?? 0) < 0) { toast('Commissioni e tasse non possono essere negative.'); return; }
     const vende = M.opVende(d);
     const id = rec ? rec.id : store.newId();

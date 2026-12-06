@@ -2,7 +2,7 @@ import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import * as store from './store.js';
 import { fmt, fmtEur } from './expr.js';
-import { esc, $, modal, toast, confirmBox } from './ui.js';
+import { esc, $, modal, toast, confirmBox, errore } from './ui.js';
 import { bindAmount } from './dialogs.js';
 import { monthInput, yearInput } from './datepick.js';
 import { rowHTML, rowVuotaHTML } from './budgetui.js';
@@ -154,9 +154,9 @@ function budgetDialog({ rec = null, onDone } = {}) {
     document.activeElement?.blur?.();
     const su = f.su.value, rif = rifCorrente();
     if (su !== 'tot' && !rif) { e.preventDefault(); toast(su === 'tag' ? 'Scrivi il nome del tag.' : 'Scegli a cosa si riferisce il budget.'); return; }
-    if (!amount || !(amount.val > 0)) { e.preventDefault(); toast('Indica un importo maggiore di zero.'); return; }
+    if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, 'Indica un importo maggiore di zero.'); return; }
     let da = periodo === 'anno' ? `${Math.floor(Number(f.daY.value))}-01` : f.da.value;
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(da)) { e.preventDefault(); toast('Indica da quando vale.'); return; }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(da)) { e.preventDefault(); errore(periodo === 'anno' ? f.daY : f.da, 'Indica da quando vale.'); return; }
     const data = { ...d, su, rif, periodo, riporto: f.riporto.checked };
     if (cambiato()) Object.assign(data, M.budgetConValore(rec || { data: {} }, da, amount));
     store.save('budg', rec ? rec.id : store.newId(), data);

@@ -18,10 +18,12 @@ import * as demo from './demo.js';
 import * as pannelli from './pannelli.js';
 import * as dispositivi from './dispositivi.js';
 import * as gruppi from './gruppi.js';
-import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, senzaAnimazioni } from './ui.js';
+import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, avviaControlli, senzaAnimazioni, anima, animazioniAttive, ingresso, durata } from './ui.js';
 import { fmtEur } from './expr.js';
 
-const checkTargetsSoon = debounce(() => { checkTargets(); checkBudgets(); }, 400);
+// dopo una modifica arrivata da un altro dispositivo il pallino del Patrimonio compare senza animazione
+let targetRemoto = false;
+const checkTargetsSoon = debounce(() => { const silenzio = targetRemoto; targetRemoto = false; checkTargets(silenzio); checkBudgets(); }, 400);
 
 const view = () => $('#view');
 let current = '';
@@ -56,17 +58,20 @@ function route() {
     // pagina nuova (non un passo indietro o avanti nella cronologia)
     history.replaceState({ ...st, n: (ultimo?.n ?? -1) + 1, da: ultimo ? { titolo: ultimo.titolo } : null }, '');
   }
+  const navPrima = $('.nav a.on');
   $$('.nav a').forEach((l) => {
     const on = l.dataset.view === NAV_OF[current];
     l.classList.toggle('on', on);
     if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
   });
+  const navDopo = $('.nav a.on');
+  if (navPrima && navDopo && navPrima !== navDopo) scorriNav(navPrima, navDopo);
   // Le pagine che si aprono dal pannello dell'account evidenziano l'avatar
   $('#account-btn')?.classList.toggle('on', NAV_OF[current] === 'account');
   $('#sync-ind')?.classList.toggle('on', NAV_OF[current] === 'sync');
   // Pulsante "Nuovo" (solo telefono) nelle pagine del mese
   const fab = $('#fab');
-  if (fab) fab.hidden = NAV_OF[current] !== 'mese';
+  if (fab) { fab.hidden = NAV_OF[current] !== 'mese'; fab.classList.remove('compatto'); }
   document.body.classList.toggle('has-fab', NAV_OF[current] === 'mese');
   window.scrollTo(0, 0);
   if (current === 'mese' || current === 'cerca' || current === 'tag') {
@@ -89,21 +94,98 @@ function route() {
   else if (current === 'dati') vDati.render(view());
   else if (current === 'aspetto') vAspetto.render(view());
   document.title = TITLES[current] + ' · Rationes' + (demo.attiva ? ' (demo)' : '');
+  // ingresso della pagina nuova, del mese o dell'anno (non al primo disegno né ridisegnando la stessa pagina)
+  const verso = versoIngresso(current, a);
+  if (verso) ingresso(view(), verso);
+  vista = { nome: current, a };
   ultimo = { titolo: titoloDi(current, a), n: history.state?.n ?? 0 };
   pannelli.ricordaStato();
   paintTargetDot();
 }
 
-// Pallino sulla voce Patrimonio quando un conto è sotto il target
+// Direzione dell'ingresso di una pagina (ANIMAZIONI.md, "Cambio di pagina" e "Cambio di mese o di anno"):
+// 'avanti'/'indietro' cambiando mese o anno (secondo la data) e tra pagina e sottopagina della stessa sezione
+// (secondo la profondità: Patrimonio → Fondi → fondo), 'su' per tutte le altre pagine, '' se la pagina è la stessa.
+const PROFONDITA = { conti: 1, conto: 2, investimento: 1, rate: 1 };
+let vista = null; // { nome, a } dell'ultima pagina disegnata
+function versoIngresso(nome, a) {
+  const prima = vista;
+  if (!prima) return '';
+  if (prima.nome === nome) {
+    if (nome === 'mese') {
+      const t = new Date(), adesso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
+      const m0 = prima.a || adesso, m1 = a || adesso;
+      return m0 === m1 ? '' : m1 > m0 ? 'avanti' : 'indietro';
+    }
+    if (nome === 'riepilogo') {
+      const val = (p) => (p === 'tutto' ? Infinity : Number(p) || new Date().getFullYear());
+      const p0 = val(prima.a), p1 = val(a);
+      return p0 === p1 ? '' : p1 > p0 ? 'avanti' : 'indietro';
+    }
+    return prima.a === a ? '' : 'su';
+  }
+  const d0 = PROFONDITA[prima.nome] || 0, d1 = PROFONDITA[nome] || 0;
+  if (NAV_OF[prima.nome] === NAV_OF[nome] && d0 !== d1) return d1 > d0 ? 'avanti' : 'indietro';
+  return 'su';
+}
+
+// La capsula della voce attiva scorre dalla voce vecchia alla nuova: su telefono quella dietro l'icona
+// (--t-spring, con un piccolo salto dell'icona), sulla barra laterale tutta la voce (--t-move). Se la capsula sta
+// ancora scorrendo, riparte dal punto in cui si trova.
+function scorriNav(da, a) {
+  const nav = $('.nav');
+  if (!nav || !animazioniAttive()) return;
+  const tel = !matchMedia('(min-width: 900px)').matches;
+  const pezzo = (l) => (tel ? $('svg', l) : l);
+  const vecchio = $('.nav-ind', nav);
+  const r0 = (vecchio || pezzo(da)).getBoundingClientRect(), r1 = pezzo(a).getBoundingClientRect(), rn = nav.getBoundingClientRect();
+  vecchio?.remove();
+  const ind = document.createElement('span');
+  ind.className = 'nav-ind';
+  ind.setAttribute('aria-hidden', 'true');
+  Object.assign(ind.style, { left: r1.left - rn.left - nav.clientLeft + 'px', top: r1.top - rn.top - nav.clientTop + 'px', width: r1.width + 'px', height: r1.height + 'px' });
+  nav.prepend(ind);
+  nav.classList.add('scorre');
+  const tempi = tel ? { durata: '--t-spring', curva: '--e-spring' } : { durata: '--t-move', curva: '--e-spring' };
+  const an = anima(ind, [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px)` }, { transform: 'none' }], tempi);
+  if (tel) anima($('svg', a), [{ transform: 'scale(.9)' }, { transform: 'none' }], tempi);
+  // alla fine lo sfondo vero della voce compare sotto la capsula, che si toglie quando è comparso
+  const via = () => {
+    if (!ind.isConnected) return;
+    nav.classList.remove('scorre');
+    setTimeout(() => ind.remove(), durata('--t-fast'));
+  };
+  if (an) an.finished.then(via, () => {}); else via();
+}
+
+// Pulsante «Nuovo»: scorrendo verso il basso resta solo la penna, scorrendo verso l'alto torna il testo
+function avviaFab() {
+  let ultimoY = scrollY;
+  addEventListener('scroll', () => {
+    const fab = $('#fab'), y = scrollY;
+    if (!fab || fab.hidden) { ultimoY = y; return; }
+    if (y <= 64) fab.classList.remove('compatto');
+    else if (y > ultimoY + 8) fab.classList.add('compatto');
+    else if (y < ultimoY - 8) fab.classList.remove('compatto');
+    if (Math.abs(y - ultimoY) > 8 || y <= 64) ultimoY = y;
+  }, { passive: true });
+}
+
+// Pallino sulla voce Patrimonio quando un conto è sotto il target: compare scalando da 0 con un rimbalzo
 let lastBelow = null;
 function paintTargetDot() {
   const below = M.sottoTarget();
   const dot = $('#target-ind');
-  if (dot) { dot.hidden = !below.length; dot.title = below.map((x) => `${x.c.data.nome}: mancano ${fmtEur(x.manca)}`).join('\n'); }
+  if (dot) {
+    const nascosto = dot.hidden;
+    dot.hidden = !below.length;
+    dot.title = below.map((x) => `${x.c.data.nome}: mancano ${fmtEur(x.manca)}`).join('\n');
+    if (nascosto && !dot.hidden) anima(dot, [{ transform: 'scale(0)' }, { transform: 'none' }], { durata: '--t-move', curva: '--e-lively' });
+  }
   return below;
 }
-function checkTargets() {
-  const below = paintTargetDot();
+function checkTargets(silenzio = false) {
+  const below = silenzio ? senzaAnimazioni(paintTargetDot) : paintTargetDot();
   const now = new Map(below.map((x) => [x.c.id, x]));
   if (lastBelow) {
     for (const [id, x] of now) {
@@ -158,6 +240,7 @@ function refreshAfterRemote() {
 function runScadenze(avvisa = true) {
   const n = M.generaRicorrenti();
   const r = M.generaRate();
+  if (n || r.tot) targetRemoto = true; // generazione automatica: il pallino del Patrimonio non si anima
   if ((n || r.tot) && avvisa) {
     if (n || r.rate) toast(avvisoScadenze(n, r.rate));
     refreshAfterRemote();
@@ -192,7 +275,7 @@ async function boot() {
   const avvio = runScadenze(false);
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   setupTooltips();
-  store.subscribe((info) => { if (info.remote) { M.migrate(); const g = runScadenze(); if (!g.n && !g.r.tot) refreshAfterRemote(); } checkTargetsSoon(); });
+  store.subscribe((info) => { if (info.remote) { targetRemoto = true; M.migrate(); const g = runScadenze(); if (!g.n && !g.r.tot) refreshAfterRemote(); } checkTargetsSoon(); });
   document.addEventListener('focusout', () => {
     if (pendingRemote) setTimeout(() => { if (!view().contains(document.activeElement)) refreshAfterRemote(); }, 50);
   });
@@ -200,6 +283,8 @@ async function boot() {
   gruppi.avvia();
   avviaSelect(); // i select si aprono con la finestra di scelta dell'app
   avviaStepper(); // pulsanti − e + dei campi numerici
+  avviaControlli(); // gruppi collegati e interruttori animati
+  avviaFab();
   $('#fab')?.addEventListener('click', () => vMese.nuovoMovimento());
   if (!demo.attiva) { dispositivi.avvia(); sync.start(); }
   addEventListener('hashchange', route);
