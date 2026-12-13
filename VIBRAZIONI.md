@@ -61,7 +61,7 @@ Durate in millisecondi. Nelle sequenze i numeri alternano vibrazione e pausa.
 
 | Evento | Vibrazione |
 | --- | --- |
-| Movimento, trasferimento, correzione del saldo, rilevazione, debito o credito, rimborso, ricorrenza, piano rateale o budget salvato | `conferma` |
+| Movimento, trasferimento, correzione del saldo, rilevazione, debito o credito, rimborso, ricorrenza, piano rateale, budget, strumento, operazione o prezzi degli investimenti salvati | `conferma` |
 | "Aggiungi e duplica", "Salva e duplica", "Duplica" | `conferma` |
 | Tag aggiunto a un movimento o a tutti i risultati della ricerca | `tocco` |
 | Eliminazione confermata (movimento, trasferimento, fondo, categoria, budget, piano, ricorrenza, voce di soldi buttati) | `elimina` |
