@@ -333,6 +333,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
       for (const p of prezzi) store.remove(p.id);
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       location.hash = '#investimenti';
       toast('Strumento eliminato', { action: 'Annulla', onAction: () => {
         store.save('inv', rec.id, backup);
@@ -473,11 +474,12 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
     }
     if (e.target.closest('[data-del]')) {
       const err = M.verificaOps(rec.data.inv, { senza: rec.id });
-      if (err) { toast(`Non si può eliminare: la vendita del ${fmtD(err.op.data.data)} supererebbe la quantità posseduta.`); return; }
+      if (err) { toast(`Non si può eliminare: la vendita del ${fmtD(err.op.data.data)} supererebbe la quantità posseduta.`); vibra('errore'); return; }
       if (!(await confirmBox(`Eliminare questa operazione (${M.opInvNome(M.opTipo(rec.data)).toLowerCase()} del ${fmtD(rec.data.data)})?`, { ok: 'Elimina', danger: true }))) return;
       const backup = { ...rec.data };
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       onDone && onDone();
       toast('Operazione eliminata', { action: 'Annulla', onAction: () => { store.save('invop', rec.id, backup); onDone && onDone(); } });
     }
@@ -568,6 +570,7 @@ export function prezziDialog({ ids = null, rec = null, onDone } = {}) {
       const backup = { ...rec.data };
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       onDone && onDone();
       toast('Prezzo eliminato', { action: 'Annulla', onAction: () => { store.save('invpr', rec.id, backup); onDone && onDone(); } });
     }
