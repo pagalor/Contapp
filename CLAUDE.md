@@ -15,7 +15,7 @@ Questo documento descrive com'è fatta l'app e le regole da rispettare quando la
 - **Sincronizzazione**: Supabase, usato solo tramite le API REST (PostgREST e Auth) con `fetch`, senza librerie. Su ogni dispositivo si inseriscono a mano URL e chiave pubblica; nel codice non c'è nessuna chiave.
 - **Cifratura end-to-end**: i dati vengono cifrati sul dispositivo prima dell'invio. Sul server non arriva mai niente in chiaro.
 - **Nessuna risorsa esterna**: niente CDN, statistiche o servizi di terze parti. I caratteri (Bricolage Grotesque per titoli e numeri grandi, Figtree per il testo) sono file locali in `fonts/`. L'unica destinazione di rete è il progetto Supabase dell'utente.
-- **Stile**: le regole grafiche sono in `STILE.md` e le animazioni in `ANIMAZIONI.md`; i colori e le variabili del movimento stanno in `palette.css` (temi chiaro e scuro), tutto il resto in `style.css`.
+- **Stile**: le regole grafiche sono in `STILE.md`, le animazioni in `ANIMAZIONI.md` e le vibrazioni in `VIBRAZIONI.md`; i colori e le variabili del movimento stanno in `palette.css` (temi chiaro e scuro), tutto il resto in `style.css`.
 - **Lingua**: interfaccia, messaggi e commenti nel codice sono in italiano.
 
 ## File
@@ -26,6 +26,7 @@ palette.css             colori (variabili CSS) dei temi chiaro e scuro: vedi STI
 style.css               tutto il resto dello stile (caratteri, componenti, telefono e desktop, animazioni)
 STILE.md                guida dello stile: palette, caratteri, componenti, gruppi espandibili
 ANIMAZIONI.md           guida delle animazioni: principi, variabili, funzioni condivise di ui.js, elemento per elemento, movimento ridotto, come provarle
+VIBRAZIONI.md           guida delle vibrazioni su telefono: il set di dodici, dove si usano (gesti ed esiti), quando mai, l'impostazione, come provarle
 sw.js                   service worker: cache dei file, numero di VERSION (lo comunica alla pagina che lo chiede con il messaggio 'versione')
 manifest.webmanifest    dati per l'installazione come app (nome, colori #055A63 del fondo del logo, icone)
 fonts/                  caratteri locali (woff2 variabili, sottoinsieme latin) con le loro licenze OFL:
@@ -40,7 +41,7 @@ icons/                  logo di Rationes:
   favicon-32.png          favicon 32 px
   favicon-16.png          favicon 16 px
                           (il logo della barra in alto è un SVG in linea in index.html, con i colori della palette)
-js/main.js              avvio, router (hash), cronologia per i pulsanti «‹ indietro», avvisi sui target e sui budget, registrazione del service worker e controllo degli aggiornamenti (avviso "Aggiorna" anche con l'app aperta)
+js/main.js              avvio, router (hash), cronologia per i pulsanti «‹ indietro», avvisi sui target e sui budget (e `nuovoAvviso`, registrato con `ui.controlloAvvisi`: dopo un salvataggio che fa scattare uno di quegli avvisi la vibrazione è 'avviso' invece di 'conferma'), registrazione del service worker e controllo degli aggiornamenti (avviso "Aggiorna" anche con l'app aperta)
 js/pannelli.js          pannelli della barra in alto: sincronizzazione (stato, dispositivi collegati, cifratura, «Sincronizza ora») e account (voci che aprono le pagine delle impostazioni, versione); pulsante della sincronizzazione (`paintSync`); intestazione con il pulsante indietro (`titoloConRitorno`, `testataAccount`)
 js/dispositivi.js       dispositivi collegati (kind `disp`): id di questo dispositivo (`contabilita.deviceId`), nome e tipo proposti, elenco per il pannello, rinomina, «Togli dall'elenco», aggiornamento di `visto` dopo una sincronizzazione riuscita
 js/gruppi.js            gruppi espandibili (`gruppoHTML`, `apri`, `ricorda`): chiusi con un'anteprima (`.gr-pv`), aperti con le righe complete (`.gr-ap`), aperti e chiusi in altezza con `ui.apriChiudi`; un solo ascolto sul documento
@@ -52,7 +53,7 @@ js/crypto.js            PBKDF2, AES-GCM, HMAC per gli id, conservazione delle ch
 js/catstats.js          entrate/uscite per categoria (torta, percentuali, dettaglio con sottocategorie), torte per categoria di un tag; usato da Mese e Riepilogo. Si vede solo la torta: toccando il centro (`.donut-hit`, un solo ascolto sul documento) si apre l'elenco delle voci, con un'animazione (`setPieOpen`: altezza a molla, la torta che scivola al suo posto, voci in cascata e riempimenti che crescono da zero grazie a `@property --p`, regole sotto `.catbars.entra`)
 js/charts.js            grafici SVG fatti a mano: barre a capsula, linea, aree impilate nel tempo (con selezione interattiva del punto, che scorre da un punto all'altro), anello in stile Google Health (binario, estremità tonde, tre righe al centro, totale che conta; la fetta indicata si ingrossa); la linea ha un pallino per ogni punto. Ogni grafico (`svg.pre`, con `key`) si anima la prima volta che compare scorrendo la pagina: barre che crescono, linee che si disegnano, anelli che si chiudono; `barrePrima`/`adattaBarre` fanno passare le barre da un periodo all'altro senza ripartire da zero
 js/datepick.js           scelta di date, mesi e anni: calendari (`dayPicker`, `monthPicker`, `yearPicker`, finestre con la classe `picker`; cambiando mese le caselle scorrono) e campi (`dateInput`, `monthInput`, `yearInput`, `setPick`), usati in tutta l'app al posto dei selettori del browser
-js/ui.js                toast (con pulsante d'azione), finestre (`modal`, `confirmBox`, `promptBox`; su telefono fogli dal basso, che si chiudono anche trascinandoli giù dalla `.maniglia`; l'uscita è animata da una copia, `.dlg-fantasma`), finestra di scelta (`sceltaBox`) e apertura dei select con quella (`avviaSelect`, `apriSelect`), campi numerici con − e + (`stepper`, `avviaStepper`), tooltip dei grafici (`data-tip`), download, debounce; funzioni condivise delle animazioni (`durata`, `curva`, `anima`, `cascata`, `senzaAnimazioni`, `ingresso`, `flip`, `conta`, `importoPrincipale`, `contaImporti`, `apriChiudi`, `lampo`, `scuoti`, `errore`, `avviaControlli`: vedi ANIMAZIONI.md)
+js/ui.js                toast (con pulsante d'azione), finestre (`modal`, `confirmBox`, `promptBox`; su telefono fogli dal basso, che si chiudono anche trascinandoli giù dalla `.maniglia`; l'uscita è animata da una copia, `.dlg-fantasma`), finestra di scelta (`sceltaBox`) e apertura dei select con quella (`avviaSelect`, `apriSelect`), campi numerici con − e + (`stepper`, `avviaStepper`), tooltip dei grafici (`data-tip`), download, debounce; funzioni condivise delle animazioni (`durata`, `curva`, `anima`, `cascata`, `senzaAnimazioni`, `ingresso`, `flip`, `conta`, `importoPrincipale`, `contaImporti`, `apriChiudi`, `lampo`, `scuoti`, `errore`, `avviaControlli`: vedi ANIMAZIONI.md); vibrazioni (VIBRAZIONI.md): la costante `VIBRAZIONI` e `vibra(nome)`, l'unico punto dell'app che chiama `navigator.vibrate` (non fa nulla senza l'API, con un puntatore non `coarse`, con l'impostazione che la esclude o a pagina nascosta; non lancia errori; 60 ms minimi tra due `tocco` o due `scatto`; un esito interrompe la vibrazione in corso, un gesto non interrompe un esito), `avviaVibrazioni` (un solo ascolto sul documento, agganciato in `main.js`: navigazione, gruppi collegati e chip, interruttori, «Nuovo» e pulsanti che aprono una finestra; tace se chi gestisce il clic ha già vibrato), `controlloAvvisi`, `puoVibrare`, `vibrazione` e `impostaVibrazione` (preferenza `contabilita.vibrazione`); anche `errore` e «Annulla» nei toast vibrano
 js/dialogs.js           finestre condivise (`bindAmount` accetta `{ dec, show, raw }` per prezzi e quantità con più decimali): movimento (nuovo e modifica, con "Pagato a rate" e la scelta della data con `dayPicker` di datepick.js), ripartizione su più fondi, trasferimento, correzione saldo, editor dei tag, movimento ricorrente, pagamento a rate (con i modelli precompilati e il pulsante «i» che spiega le due modalità), saldo del residuo e annullamento per reso; `bindAmount` (campo importo con espressioni) usato anche da Budget
 js/view-mese.js         pagina Mese: riquadro del saldo del mese, gruppi espandibili (avvisi, budget, entrate, uscite o tutti i movimenti, trasferimenti), calendario (caselle colorate in base al saldo del giorno, gruppo del giorno scelto, «Senza giorno»), ricerca, categorie in fondo; `nuovoMovimento` per il pulsante «Nuovo». I movimenti sono di sola lettura: toccandone uno (elenco o calendario) si aprono le voci extra (tag, nota, duplica…), e solo la matita apre la finestra di modifica (`movDialog`), la stessa di «Nuovo». Tenendo premuto su un movimento (circa 0,4 s) lo si trascina, ma solo tra quelli dello stesso giorno e dello stesso gruppo (entrate, uscite, movimenti, giorno del calendario, «Senza giorno»); a fine trascinamento `ord` dei movimenti di quel giorno viene rinumerato (0, 1, 2…)
 js/view-riepilogo.js    pagina Riepilogo: scelta del periodo (‹ anno ›), riquadro del saldo, statistiche (medie al mese, risparmio), proiezione a fine anno, saldo accumulato interattivo, barre con tabella mensile o annuale espandibile, torte per categoria, confronto con un anno passato a scelta (un gruppo), gruppi di budget, spese più grandi, tag e soldi buttati
@@ -70,7 +71,7 @@ js/view-dati.js         pagina Importa ed esporta: Excel («Importa da Excel», 
 js/xlsx.js              file .xlsx e CSV senza dipendenze e senza rete: scrittura (`scriviXlsx`: zip fatto a mano con CRC32 e `CompressionStream('deflate-raw')`, o senza compressione se manca; fogli, stili, stringhe condivise) e lettura (`leggiFile`: indice dello zip, `DecompressionStream`, XML con `DOMParser`; `leggiCsv`); date seriali (`seriale`, `dataDaSeriale`, sistemi 1900 e 1904); `ErroreFile` per i messaggi da mostrare all'utente
 js/excel-esporta.js     esportazione in Excel (`cartellaRationes`, `nomeFile`): i fogli descritti in «Excel»; esporta anche i nomi dei fogli e delle colonne che l'importazione usa per riconoscere un file di Rationes
 js/excel-importa.js     importazione da Excel e CSV (`importaDaExcel`): file di Rationes con anteprima, procedura guidata per tutti gli altri, doppioni, righe di totale, salvataggio con `impId`, annullamento (`eliminaImportazione`) ed elenco (`importazioni`)
-js/view-aspetto.js      pagina Aspetto: tema e installazione come app; `applyTheme` (attributo `data-theme` e `meta theme-color`; con `applyTheme(true)` i colori passano al nuovo tema con una transizione, classe temporanea `.cambio-tema`)
+js/view-aspetto.js      pagina Aspetto: tema, vibrazione (solo se `ui.puoVibrare()`) e installazione come app; `applyTheme` (attributo `data-theme` e `meta theme-color`; con `applyTheme(true)` i colori passano al nuovo tema con una transizione, classe temporanea `.cambio-tema`)
 js/demo.js              modalità demo: attivazione con ?demo, avviso in cima, dati di esempio generati da codice
 supabase.sql            tabella, permessi, RLS e trigger da eseguire una volta su Supabase
 ```
@@ -95,7 +96,7 @@ supabase.sql            tabella, permessi, RLS e trigger da eseguire una volta s
 | `#sincronizzazione` | Sincronizzazione e cifratura (si apre dal pannello della sincronizzazione) | Sincronizzazione | Sincronizzazione |
 | `#categorie` | Categorie e sottocategorie | Account | Categorie |
 | `#dati` | Importa ed esporta | Account | Importa ed esporta |
-| `#aspetto` | Tema e installazione come app | Account | Aspetto |
+| `#aspetto` | Tema, vibrazione e installazione come app | Account | Aspetto |
 | `#altro` | Vecchio indirizzo della pagina Altro, che non esiste più: diventa `#mese` (con `history.replaceState`, senza una voce in più nella cronologia) e apre il pannello dell'account | Mese | Mese |
 
 «Account» vuol dire che si evidenzia l'avatar nella barra in alto (anello verde acqua) e nessuna voce della navigazione; «Sincronizzazione» allo stesso modo il pulsante della sincronizzazione.
@@ -121,6 +122,7 @@ Il titolo della scheda è «<titolo> · Rationes» (con «(demo)» in modalità 
 | `contabilita.debitiFiltro` | Debiti: `aperti` (predefinito), `saldati` o `tutti` |
 | `contabilita.gruppi` | Gruppi espandibili (`js/gruppi.js`): `{ idGruppo: true/false }`, aperto o chiuso; senza una scelta chiuso sotto i 900 px e aperto sopra |
 | `contabilita.theme` | Tema: `auto`, `light`, `dark` |
+| `contabilita.vibrazione` | Vibrazione (Account → Aspetto, `ui.vibrazione`): `completa` (predefinito), `essenziale` (solo `presa`, `conferma`, `annulla`, `elimina`, `avviso`, `errore`, `traguardo`) o `spenta`; vedi VIBRAZIONI.md |
 | `contabilita.demo`, `contabilita.demo.dati` | Modalità demo (vedi sotto) |
 | `contabilita.sync.cfg`, `.session`, `.lastPull`, `.lastOk`, `.prevUser` | Configurazione Supabase, sessione e ultimi esiti della sincronizzazione |
 | `contabilita.excelMappe` | Importazione da Excel: abbinamento delle colonne usato per un file, indicizzato dalle intestazioni normalizzate (`{ intestazioni: { mappa, quando } }`, al massimo 20); si ripropone per i file con le stesse intestazioni |
@@ -633,7 +635,7 @@ Elenco, pagina per pagina, di ogni elemento visibile. Serve a sapere cosa esiste
 
 ### Aspetto (`#aspetto`)
 
-- «‹ Account» e titolo. Scelta «Tema» (Come il sistema, Chiaro, Scuro) e, se l'app non è già installata, «Installa come app» (o le istruzioni per Android e Windows).
+- «‹ Account» e titolo. Scelta «Tema» (Come il sistema, Chiaro, Scuro); sotto, solo sui dispositivi che possono vibrare (API `navigator.vibrate` e `pointer: coarse`), il gruppo collegato **Vibrazione** (Completa, Essenziale, Spenta; scegliendo Completa o Essenziale parte subito una vibrazione di prova) con una riga che spiega Essenziale; poi, se l'app non è già installata, «Installa come app» (o le istruzioni per Android e Windows).
 
 ### Modalità demo
 

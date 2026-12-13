@@ -1,5 +1,5 @@
 import { fmtEur, fmtEur0 } from './expr.js';
-import { anima, animazioniAttive, conta, ritardoCascata } from './ui.js';
+import { anima, animazioniAttive, conta, ritardoCascata, vibra } from './ui.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -172,7 +172,9 @@ export function bindTimeHover(box, onPick) {
   const cross = svg.querySelector('.cross'), dot = svg.querySelector('.dot.total');
   const W = svg.viewBox.baseVal.width;
   let cur = null;
-  const show = (i) => {
+  // tocco = true quando il punto lo sceglie il dito: ogni punto nuovo vibra 'scatto' (VIBRAZIONI.md)
+  const show = (i, tocco = false) => {
+    if (tocco && i !== cur) vibra('scatto');
     cur = i;
     // si sposta con transform, così linea e punto scorrono (transizione in style.css) invece di saltare
     cross.style.transform = `translateX(${xs[i]}px)`;
@@ -188,8 +190,8 @@ export function bindTimeHover(box, onPick) {
     xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(xs[best] - x)) best = i; });
     return best;
   };
-  svg.addEventListener('pointerdown', (e) => show(near(e)));
-  svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons || e.pointerType === 'touch') show(near(e)); });
+  svg.addEventListener('pointerdown', (e) => show(near(e), e.pointerType !== 'mouse'));
+  svg.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons || e.pointerType === 'touch') show(near(e), e.pointerType !== 'mouse'); });
   svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') clear(); });
   svg.addEventListener('blur', clear);
   svg.addEventListener('keydown', (e) => {

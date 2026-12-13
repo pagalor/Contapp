@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { parseAmount, fmt, fmtEur, fmtEur0, fmtSigned, plain, round2 } from './expr.js';
-import { esc, $, $$, toast, modal, confirmBox, contaImporti } from './ui.js';
+import { esc, $, $$, toast, modal, confirmBox, contaImporti, vibra } from './ui.js';
 import { transferDialog } from './dialogs.js';
 import { dateInput, setPick } from './datepick.js';
 import * as G from './gruppi.js';
@@ -352,7 +352,7 @@ function snapDialog(snap) {
   f.addEventListener('focusin', (e) => { const c = e.target.dataset.c; if (c) { e.target.value = vals[c] ? (vals[c].espr || plain(vals[c].val)) : ''; e.target.select(); } });
   f.addEventListener('focusout', (e) => {
     const c = e.target.dataset.c; if (!c) return;
-    try { const p = parseAmount(e.target.value); if (p) vals[c] = { val: p.val, espr: p.espr }; else delete vals[c]; } catch (err) { toast(err.message); }
+    try { const p = parseAmount(e.target.value); if (p) vals[c] = { val: p.val, espr: p.espr }; else delete vals[c]; } catch (err) { vibra('errore'); toast(err.message); }
     e.target.value = vals[c] ? fmt(vals[c].val) : '';
     update();
   });
@@ -369,8 +369,9 @@ function snapDialog(snap) {
   f.addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value !== 'save') return;
     document.activeElement?.blur?.();
-    if (!Object.keys(vals).length) { e.preventDefault(); toast('Scrivi almeno un saldo.'); return; }
+    if (!Object.keys(vals).length) { e.preventDefault(); vibra('errore'); toast('Scrivi almeno un saldo.'); return; }
     const r = M.salvaRilevazione(id, { date: f.date.value, vals, note: snap?.data.note ?? null, scelta: f.elements.scelta.value });
+    vibra('conferma');
     toast(r.scelta === 'manuale' && r.ritocchi ? `Saldi allineati alla rilevazione del ${fmtDateShort(f.date.value)}` : 'Rilevazione salvata');
     draw();
   });

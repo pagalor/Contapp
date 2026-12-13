@@ -18,7 +18,7 @@ import * as demo from './demo.js';
 import * as pannelli from './pannelli.js';
 import * as dispositivi from './dispositivi.js';
 import * as gruppi from './gruppi.js';
-import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, avviaControlli, senzaAnimazioni, anima, animazioniAttive, ingresso, durata, nuovaPagina, fineIngresso } from './ui.js';
+import { $, $$, setupTooltips, debounce, toast, avviaSelect, avviaStepper, avviaControlli, avviaVibrazioni, controlloAvvisi, senzaAnimazioni, anima, animazioniAttive, ingresso, durata, nuovaPagina, fineIngresso } from './ui.js';
 import { fmtEur } from './expr.js';
 
 // dopo una modifica arrivata da un altro dispositivo il pallino del Patrimonio compare senza animazione
@@ -201,13 +201,17 @@ function checkTargets(silenzio = false) {
 // Come per i target, al primo controllo si prende solo nota dello stato.
 const BUDGET_RANGO = { ok: 0, ritmo: 1, vicino: 2, sforato: 3 };
 let lastBudget = null;
-function checkBudgets() {
+function statoBudget() {
   const t = new Date();
-  const now = new Map(M.budgetsStato(t.getFullYear(), t.getMonth() + 1, t).map((s) => [s.b.id, s]));
+  return new Map(M.budgetsStato(t.getFullYear(), t.getMonth() + 1, t).map((s) => [s.b.id, s]));
+}
+// true se il budget è appena passato a «vicino al limite» o «sforato» rispetto all'ultimo controllo
+const budgetPeggiorato = (id, s) => BUDGET_RANGO[s.stato] >= 2 && BUDGET_RANGO[s.stato] > BUDGET_RANGO[lastBudget.get(id)?.stato ?? 'ok'];
+function checkBudgets() {
+  const now = statoBudget();
   if (lastBudget) {
     for (const [id, s] of now) {
-      const prima = BUDGET_RANGO[lastBudget.get(id)?.stato ?? 'ok'];
-      if (BUDGET_RANGO[s.stato] < 2 || BUDGET_RANGO[s.stato] <= prima) continue;
+      if (!budgetPeggiorato(id, s)) continue;
       const nome = M.budgetLabel(s.b);
       const msg = s.stato === 'sforato' ? `Budget sforato: ${nome}, oltre di ${fmtEur(s.ecc)}`
         : `Budget quasi esaurito: ${nome}, usato il ${Math.floor(s.pct * 100)}%`;
@@ -215,6 +219,15 @@ function checkBudgets() {
     }
   }
   lastBudget = now;
+}
+
+// Vibrazioni (VIBRAZIONI.md, «Esiti»): un salvataggio che fa scendere un fondo sotto il target o porta un budget a
+// «vicino al limite» o «sforato» vibra 'avviso' al posto di 'conferma'. Si confronta con l'ultimo controllo, che
+// avviene 400 ms dopo ogni modifica: il toast dell'avviso arriva da lì e non vibra di suo.
+function nuovoAvviso() {
+  if (lastBelow && M.sottoTarget().some((x) => !lastBelow.has(x.c.id))) return true;
+  if (lastBudget) for (const [id, s] of statoBudget()) if (budgetPeggiorato(id, s)) return true;
+  return false;
 }
 
 // Aggiorna la vista quando arrivano dati da un altro dispositivo, senza disturbare chi sta scrivendo
@@ -286,6 +299,8 @@ async function boot() {
   avviaSelect(); // i select si aprono con la finestra di scelta dell'app
   avviaStepper(); // pulsanti − e + dei campi numerici
   avviaControlli(); // gruppi collegati e interruttori animati
+  avviaVibrazioni(); // vibrazioni dei gesti comuni (navigazione, gruppi collegati, interruttori, pulsanti che aprono una finestra)
+  controlloAvvisi(nuovoAvviso);
   avviaFab();
   $('#fab')?.addEventListener('click', () => vMese.nuovoMovimento());
   if (!demo.attiva) { dispositivi.avvia(); sync.start(); }

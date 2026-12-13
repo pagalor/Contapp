@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { fmt, fmtEur, fmtSigned, saldoCls } from './expr.js';
-import { esc, $, $$, toast, confirmBox, promptBox, debounce, anima, flip, lampo, ingresso, fineIngresso, apriChiudi, contaImporti, animazioniAttive, cascata } from './ui.js';
+import { esc, $, $$, toast, confirmBox, promptBox, debounce, anima, flip, lampo, ingresso, fineIngresso, apriChiudi, contaImporti, animazioniAttive, cascata, vibra } from './ui.js';
 import { catBars, toggleCat, setPieOpen } from './catstats.js';
 import * as B from './budgetui.js';
 import * as G from './gruppi.js';
@@ -98,6 +98,7 @@ function bindHead() {
       else if (q.value) { q.value = ''; state.q = ''; renderBody(); }
       return;
     }
+    if (act === 'prev' || act === 'next') vibra('pressione'); // frecce del mese
     if (act === 'prev') { m--; if (m < 1) { m = 12; y--; } go(y, m); }
     if (act === 'next') { m++; if (m > 12) { m = 1; y++; } go(y, m); }
     if (act === 'oggi') { const t = today(); go(t.y, t.m); }
@@ -490,9 +491,9 @@ function bindBody(body) {
     const act = actEl?.dataset.act;
     const row = e.target.closest(ROW);
     // Un tocco sulla riga (fuori dai pulsanti e dai link) apre o chiude le voci extra
-    if (row && !act && !e.target.closest('.details, button, a, input, select, textarea, label')) { toggleDetails(row); return; }
+    if (row && !act && !e.target.closest('.details, button, a, input, select, textarea, label')) { vibra('tocco'); toggleDetails(row); return; }
     if (!row || !act) return;
-    if (act === 'exp') { toggleDetails(row); return; }
+    if (act === 'exp') { vibra('tocco'); toggleDetails(row); return; }
     const r = rec(row);
     if (act === 'edit' && r) {
       movDialog({
@@ -509,6 +510,7 @@ function bindBody(body) {
     if (act === 'dup' && r) {
       const id = store.newId();
       store.save('mov', id, { ...M.copiaMov(r.data), ord: Date.now() }); // la copia è un movimento normale, non una scadenza
+      vibra('conferma');
       renderBody(id, 'nuovo');
       toast('Movimento duplicato');
     }
@@ -517,6 +519,7 @@ function bindBody(body) {
       if (!ok) return;
       const backup = { ...r.data };
       store.remove(r.id);
+      vibra('elimina');
       renderBody(undefined, 'modifica');
       toast('Movimento eliminato', { action: 'Annulla', onAction: () => { store.save('mov', r.id, backup); renderBody(r.id, 'nuovo'); } });
     }
@@ -557,7 +560,7 @@ function bindBody(body) {
       return;
     }
     // Da tastiera la riga si apre con Invio o Spazio
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row')) { e.preventDefault(); toggleDetails(e.target); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.row')) { e.preventDefault(); vibra('tocco'); toggleDetails(e.target); }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.trow')) { e.preventDefault(); e.target.click(); }
   });
 }
@@ -585,6 +588,7 @@ function dragEnd(commit) {
   clearTimeout(dg.timer);
   cancelAnimationFrame(dg.raf);
   if (!dg.active) return;
+  vibra('rilascio');
   const { row } = dg;
   const da = row.getBoundingClientRect().top;
   row.classList.remove('dragging');
@@ -626,8 +630,9 @@ function dragMove(e) {
   const meta = (el) => { const b = el.getBoundingClientRect(); return b.top - spostamento(el) + b.height / 2; };
   const next = others.find((el) => e.clientY < meta(el));
   const sposta = (fn) => flip(row.parentNode, fn, { sel: '.row:not(.dragging)', durata: '--t-move', curva: '--e-out' });
-  if (next) { if (row.nextElementSibling !== next) sposta(() => next.before(row)); }
-  else if (others.length && row.previousElementSibling !== others[others.length - 1]) sposta(() => others[others.length - 1].after(row));
+  // ogni posizione superata vibra 'scatto'
+  if (next) { if (row.nextElementSibling !== next) { vibra('scatto'); sposta(() => next.before(row)); } }
+  else if (others.length && row.previousElementSibling !== others[others.length - 1]) { vibra('scatto'); sposta(() => others[others.length - 1].after(row)); }
   row.style.transform = '';
   row.style.transform = `translateY(${e.clientY - dg.grab - row.getBoundingClientRect().top}px)`;
 }
@@ -669,7 +674,7 @@ function bindDrag(body) {
       dg.row.classList.add('dragging');
       root.classList.add('is-dragging');
       try { dg.row.setPointerCapture(dg.pid); } catch {}
-      navigator.vibrate?.(15);
+      vibra('presa');
       dg.raf = requestAnimationFrame(dragScroll);
     }, HOLD_MS);
   });
@@ -692,10 +697,12 @@ function addTag(row, raw, refocus = false) {
   const r = rec(row);
   if (!r) return;
   const tags = [...(r.data.tags || [])];
+  const prima = tags.length;
   for (const part of raw.split(',')) {
     const t = M.normTag(part);
     if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) tags.push(t);
   }
+  if (tags.length > prima) vibra('tocco'); // tag aggiunto
   store.patch(r.id, { tags });
   replaceRow(r.id, true);
   if (refocus) root.querySelector(`.row[data-id="${CSS.escape(r.id)}"] [data-tagin]`)?.focus();
@@ -775,6 +782,7 @@ function renderSearch(body) {
       const tags = r.data.tags || [];
       if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) store.patch(r.id, { tags: [...tags, t] });
     }
+    vibra('tocco');
     toast(`Tag #${t} aggiunto`);
     renderBody();
   };
@@ -829,6 +837,7 @@ function renderCalendar(body) {
     const b = e.target.closest('[data-day]');
     if (!b) return;
     if (Number(b.dataset.day) === selDay) return;
+    vibra('tocco');
     selDay = Number(b.dataset.day);
     $$('.cal-day', body).forEach((x) => x.classList.toggle('sel', x === b));
     paintDay(per);

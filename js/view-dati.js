@@ -1,7 +1,7 @@
 // Pagina Importa ed esporta (#dati): Excel (.xlsx, importazione guidata ed esportazione), backup JSON e file CSV.
 import * as store from './store.js';
 import * as M from './model.js';
-import { $, esc, toast, confirmBox, download } from './ui.js';
+import { $, esc, toast, confirmBox, download, vibra } from './ui.js';
 import { testataAccount } from './pannelli.js';
 import { cartellaRationes, nomeFile } from './excel-esporta.js';
 import { importaDaExcel, importazioni, eliminaImportazione } from './excel-importa.js';
@@ -61,6 +61,7 @@ export function render(el) {
     const exp = e.target.closest('[data-exp]')?.dataset.exp;
     if (exp === 'json') {
       download(`rationes-backup-${stamp()}.json`, JSON.stringify({ format: 'contabilita-v1', creato: stamp(), records: store.exportRecords().filter((r) => !SOLO_SYNC.has(r.kind)) }), 'application/json');
+      vibra('conferma'); // backup esportato
     }
     if (exp === 'xlsx') esportaXlsx(e.target.closest('[data-exp]'));
     if (exp === 'csv') exportCSV();
@@ -80,10 +81,10 @@ async function esportaXlsx(btn) {
 
 async function importFile(file) {
   let json;
-  try { json = JSON.parse(await file.text()); } catch { toast('Il file non è un JSON valido.'); return; }
+  try { json = JSON.parse(await file.text()); } catch { vibra('errore'); toast('Il file non è un JSON valido.'); return; }
   // i dispositivi collegati (disp) riguardano solo la sincronizzazione: restano fuori dai backup
   const recs = json && json.format === 'contabilita-v1' && Array.isArray(json.records) ? json.records.filter((r) => !SOLO_SYNC.has(r?.kind)) : null;
-  if (!recs) { toast('Questo file non è un backup di Rationes.'); return; }
+  if (!recs) { vibra('errore'); toast('Questo file non è un backup di Rationes.'); return; }
   const n = { mov: 0, snap: 0 };
   for (const r of recs) if (n[r.kind] != null) n[r.kind]++;
   const ok = await confirmBox(`Importare ${n.mov} movimenti e ${n.snap} rilevazioni del patrimonio? I record già presenti con lo stesso identificativo verranno sostituiti.`, { ok: 'Importa' });
@@ -96,6 +97,7 @@ async function importFile(file) {
   }
   const count = await store.importRecords(recs);
   M.migrate();
+  vibra('conferma'); // backup importato
   toast(`Importati ${count} elementi`);
   render(root);
 }

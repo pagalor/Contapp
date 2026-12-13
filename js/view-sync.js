@@ -4,7 +4,7 @@
 import * as store from './store.js';
 import * as sync from './sync.js';
 import * as demo from './demo.js';
-import { esc, $, $$, toast, confirmBox } from './ui.js';
+import { esc, $, $$, toast, confirmBox, vibra } from './ui.js';
 import { testataAccount, icona } from './pannelli.js';
 
 let root;
@@ -59,7 +59,7 @@ function renderSync() {
     $('#cfg-form', box).addEventListener('submit', (e) => {
       e.preventDefault();
       try { sync.setConfig(e.target.url.value, e.target.key.value); renderSync(); }
-      catch (err) { toast(err.message); }
+      catch (err) { vibra('errore'); toast(err.message); }
     });
     return;
   }
@@ -89,7 +89,7 @@ function renderSync() {
           toast('Accesso effettuato: sincronizzo i dati');
         }
         renderSync();
-      } catch (err) { toast(err.message, { ms: 6000 }); }
+      } catch (err) { vibra('errore'); toast(err.message, { ms: 6000 }); } // accesso rifiutato
       finally { btns.forEach((b) => (b.disabled = false)); }
     });
     $('[data-forget]', box).onclick = () => { sync.forgetConfig(); renderSync(); };
@@ -165,14 +165,16 @@ function paintSession(box, ses, st) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const p1 = form.p1.value;
-    if (st === 'setup' && p1 !== form.p2.value) { toast('Le due frasi non coincidono.'); return; }
+    if (st === 'setup' && p1 !== form.p2.value) { vibra('errore'); toast('Le due frasi non coincidono.'); return; }
     const btns = $$('button', form); btns.forEach((b) => (b.disabled = true));
     $('.pass-wait', form).hidden = false;
     try {
       if (st === 'setup') { await sync.createPassphrase(p1); toast('Cifratura attivata: invio i dati cifrati'); }
       else { await sync.unlock(p1); toast('Dati sbloccati'); }
+      vibra('conferma'); // frase segreta accettata
       renderSync();
     } catch (err) {
+      vibra('errore'); // frase sbagliata o server che rifiuta
       toast(err.message, { ms: 6000 });
       btns.forEach((b) => (b.disabled = false));
       $('.pass-wait', form).hidden = true;
@@ -188,10 +190,10 @@ function paintSession(box, ses, st) {
     const f = $('#pass-form', box);
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (f.p1.value !== f.p2.value) { toast('Le due frasi non coincidono.'); return; }
+      if (f.p1.value !== f.p2.value) { vibra('errore'); toast('Le due frasi non coincidono.'); return; }
       $('.pass-wait', f).hidden = false;
-      try { await sync.resetCloud(f.p1.value); toast('Dati del cloud sostituiti e cifrati'); renderSync(); }
-      catch (err) { toast(err.message, { ms: 6000 }); $('.pass-wait', f).hidden = true; }
+      try { await sync.resetCloud(f.p1.value); vibra('conferma'); toast('Dati del cloud sostituiti e cifrati'); renderSync(); }
+      catch (err) { vibra('errore'); toast(err.message, { ms: 6000 }); $('.pass-wait', f).hidden = true; }
     });
   };
 }

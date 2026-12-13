@@ -3,7 +3,7 @@
 // ascolta come un input normale) e da un pulsante che mostra il valore e apre il calendario. Il pulsante è
 // gestito da un solo ascolto sul documento: basta mettere nella pagina il codice di `dateInput`, `monthInput`
 // o `yearInput`. Quando si sceglie, l'input nascosto lancia 'input' e 'change'.
-import { modal, $, esc, anima } from './ui.js';
+import { modal, $, esc, anima, vibra } from './ui.js';
 import { MESI, MESI_BREVI } from './model.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -44,6 +44,7 @@ export function setPick(inp, v) {
 export const focusPick = (inp) => pickButton(inp)?.focus();
 
 // Cambiando mese (o anno) le caselle scorrono in orizzontale, nel verso della freccia toccata (ANIMAZIONI.md).
+// Vibrazioni: le frecce 'pressione', la scelta di un giorno, un mese o un anno 'tocco' (VIBRAZIONI.md).
 // I calendari sono finestre con la classe 'picker': su telefono salgono come fogli, su schermo largo si espandono
 // dal pulsante che li apre (ui.modal e style.css).
 function scorri(dlg, verso) {
@@ -88,13 +89,14 @@ export function dayPicker({ y, m, selected = null, min = '', max = '', vuoto = '
   dlg.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
     if (nav) {
+      vibra('pressione');
       cm += Number(nav.dataset.nav);
       if (cm < 1) { cm = 12; cy--; } else if (cm > 12) { cm = 1; cy++; }
       paint(); scorri(dlg, Number(nav.dataset.nav));
       return;
     }
     const b = e.target.closest('[data-day]');
-    if (b) { dlg.close(); onPick(Number(b.dataset.day), cy, cm); return; }
+    if (b) { vibra('tocco'); dlg.close(); onPick(Number(b.dataset.day), cy, cm); return; }
     if (e.target.closest('[data-none]')) { dlg.close(); onPick(null, cy, cm); return; }
     if (e.target.closest('[data-x]')) dlg.close();
   });
@@ -131,9 +133,9 @@ export function monthPicker({ y, m = null, min = '', max = '', vuoto = '', onPic
   }
   dlg.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
-    if (nav) { cy += Number(nav.dataset.nav); paint(); scorri(dlg, Number(nav.dataset.nav)); return; }
+    if (nav) { vibra('pressione'); cy += Number(nav.dataset.nav); paint(); scorri(dlg, Number(nav.dataset.nav)); return; }
     const b = e.target.closest('[data-month]');
-    if (b) { dlg.close(); onPick(cy, Number(b.dataset.month)); return; }
+    if (b) { vibra('tocco'); dlg.close(); onPick(cy, Number(b.dataset.month)); return; }
     if (e.target.closest('[data-none]')) { dlg.close(); onPick(cy, null); return; }
     if (e.target.closest('[data-x]')) dlg.close();
   });
@@ -166,9 +168,9 @@ export function yearPicker({ y, onPick }) {
   }
   dlg.addEventListener('click', (e) => {
     const nav = e.target.closest('[data-nav]');
-    if (nav) { base += Number(nav.dataset.nav); paint(); scorri(dlg, Math.sign(Number(nav.dataset.nav))); return; }
+    if (nav) { vibra('pressione'); base += Number(nav.dataset.nav); paint(); scorri(dlg, Math.sign(Number(nav.dataset.nav))); return; }
     const b = e.target.closest('[data-year]');
-    if (b) { dlg.close(); onPick(Number(b.dataset.year)); return; }
+    if (b) { vibra('tocco'); dlg.close(); onPick(Number(b.dataset.year)); return; }
     if (e.target.closest('[data-x]')) dlg.close();
   });
   paint();

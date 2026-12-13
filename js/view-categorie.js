@@ -1,7 +1,7 @@
 // Pagina Categorie (#categorie): colore, emoji, nome e sottocategorie delle categorie di entrata e di uscita.
 import * as store from './store.js';
 import * as M from './model.js';
-import { esc, $, $$, toast, confirmBox, modal } from './ui.js';
+import { esc, $, $$, toast, confirmBox, modal, vibra } from './ui.js';
 import { testataAccount } from './pannelli.js';
 
 let root;
@@ -93,6 +93,7 @@ function bind() {
       if (!ok) return;
       for (const m of used) store.patch(m.id, { sub: null });
       store.remove(s.id);
+      vibra('elimina');
       renderCats();
       return;
     }
@@ -101,7 +102,7 @@ function bind() {
       const c = store.get(row.dataset.id);
       const used = M.movs().filter((m) => m.data.cat === c.id);
       const dest = M.cats(c.data.tipo).find((x) => x.data.nome === 'Altro' && x.id !== c.id) || M.cats(c.data.tipo).find((x) => x.id !== c.id);
-      if (used.length && !dest) { toast('Serve almeno un\'altra categoria in cui spostare i movimenti.'); return; }
+      if (used.length && !dest) { vibra('errore'); toast('Serve almeno un\'altra categoria in cui spostare i movimenti.'); return; }
       const ok = await confirmBox(used.length
         ? `Eliminare "${c.data.nome}"? I suoi ${used.length} movimenti passeranno in "${dest.data.nome}".`
         : `Eliminare "${c.data.nome}"?`, { ok: 'Elimina', danger: true });
@@ -109,6 +110,7 @@ function bind() {
       for (const m of used) store.patch(m.id, { cat: dest.id, sub: null });
       for (const s of M.subs(c.id)) store.remove(s.id);
       store.remove(c.id);
+      vibra('elimina');
       renderCats();
     }
   });

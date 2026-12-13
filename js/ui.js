@@ -15,7 +15,8 @@ export function toast(msg, { action, onAction, ms = 3500 } = {}) {
   el.hidden = false;
   anima(el, [{ translate: '0 16px' }, { translate: '0 0' }], { durata: '--t-spring', curva: '--e-lively' });
   anima(el, [{ opacity: 0 }, { opacity: 1 }], { durata: '--t-fast', curva: 'linear' });
-  if (action) $('button', el).onclick = () => { hide(); onAction && onAction(); };
+  // «Annulla» in un toast: vibra il ritorno indietro (VIBRAZIONI.md); il toast in sé non vibra mai
+  if (action) $('button', el).onclick = () => { if (action === 'Annulla') vibra('annulla'); hide(); onAction && onAction(); };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hide, ms);
   function hide() {
@@ -42,6 +43,7 @@ export function modal(html, { onClose, wide, sheet, cls } = {}) {
   const pannello = dlg.classList.contains('panel');
   if (!pannello && !sheet) dlg.insertAdjacentHTML('afterbegin', '<div class="maniglia" aria-hidden="true"></div>');
   document.body.appendChild(dlg);
+  aperture++; ultimaFinestra = dlg; // per la vibrazione dei pulsanti che aprono una finestra (avviaVibrazioni)
   // Sul telefono le finestre salgono dal basso (CSS): --kb è l'altezza della tastiera, così il foglio resta sopra
   const vv = window.visualViewport;
   const fit = sheet
@@ -118,12 +120,13 @@ function esceFinestra(dlg, { r, top, copia }) {
 
 // Su telefono una finestra si trascina in basso dalla striscia in cima (.maniglia o intestazione), solo se il suo
 // contenuto è in cima: segue il dito e, oltre un terzo della sua altezza, si chiude; altrimenti torna su a molla.
+// Superando quel punto (e tornando indietro) vibra 'soglia'.
 function trascinaPerChiudere(dlg) {
-  let y0 = null, dy = 0, id = null;
+  let y0 = null, dy = 0, id = null, oltre = false;
   dlg.addEventListener('pointerdown', (e) => {
     if (!mqTelefono?.matches || e.button > 0 || dlg.scrollTop > 0) return;
     if (!e.target.closest('.maniglia') && !(e.target.closest('.dlg-head') && !e.target.closest('button, a, input, select, textarea, label'))) return;
-    y0 = e.clientY; dy = 0; id = e.pointerId;
+    y0 = e.clientY; dy = 0; id = e.pointerId; oltre = false;
     for (const a of dlg.getAnimations()) a.finish(); // l'entrata, se non è ancora finita
     try { dlg.setPointerCapture(id); } catch { /* niente cattura: il gesto segue comunque */ }
   });
@@ -131,6 +134,8 @@ function trascinaPerChiudere(dlg) {
     if (y0 === null || e.pointerId !== id) return;
     dy = Math.max(0, e.clientY - y0);
     dlg.style.transform = dy ? `translateY(${dy}px)` : '';
+    const ora = dy > dlg.offsetHeight / 3;
+    if (ora !== oltre) { oltre = ora; vibra('soglia'); }
   });
   const fine = (e) => {
     if (y0 === null || e.pointerId !== id) return;
@@ -154,7 +159,7 @@ export function confirmBox(msg, { ok = 'Conferma', danger = false } = {}) {
           <button value="no" class="btn ghost">Annulla</button>
           <button value="ok" class="btn primary${danger ? ' danger' : ''}">${esc(ok)}</button>
         </div>
-      </form>`, { onClose: () => resolve(result) });
+      </form>`, { onClose: () => resolve(result), cls: 'chiede-conferma' });
     dlg.querySelector('form').addEventListener('submit', (e) => { result = e.submitter?.value === 'ok'; });
   });
 }
@@ -308,6 +313,8 @@ export function setupTooltips() {
   });
   document.addEventListener('click', (e) => {
     const el = e.target.closest?.('[data-tip]');
+    // al tocco: una fetta della torta vibra 'tocco', una barra (punto scelto su un grafico) 'scatto'
+    if (el && el !== current) vibra(el.matches('.slice') ? 'tocco' : 'scatto');
     if (el) show(el, e.clientX, e.clientY); else if (current) hide();
   });
   addEventListener('scroll', hide, { passive: true });
@@ -608,10 +615,11 @@ export function scuoti(el) {
   const x = (v) => ({ transform: `translateX(${v}px)` });
   anima(el, [{ transform: 'none' }, x(-4), x(4), x(-4), x(4), x(-4), x(4), { transform: 'none' }], { durata: '--t-shake', curva: '--e-out', id: 'scuoti' });
 }
-// Errore di compilazione in una finestra: toast con il messaggio, cursore sul campo e campo che si scuote.
+// Errore di compilazione in una finestra: vibrazione 'errore', toast con il messaggio, cursore sul campo e campo che si scuote.
 // Per i campi data, mese e anno (input nascosto con data-pick) si usa il pulsante che mostra il valore.
 // focus: false quando il cursore ha appena lasciato il campo.
 export function errore(campo, msg, { focus = true } = {}) {
+  vibra('errore');
   if (msg) toast(msg);
   const vis = campo?.dataset?.pick ? campo.nextElementSibling : campo;
   if (!vis) return;
@@ -678,6 +686,101 @@ export function avviaControlli() {
     const sw = e.target;
     if (!sw.matches?.('input.switch')) return;
     anima(sw, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { durata: '--t-fast', curva: '--e-out', pseudo: '::after' });
+  });
+}
+
+// ---------------------------------------------------------------- vibrazioni (VIBRAZIONI.md)
+// L'unico punto dell'app che chiama navigator.vibrate. Dodici vibrazioni, ognuna con un significato fisso: durate in
+// millisecondi; nelle sequenze si alternano vibrazione e pausa (nessuna supera i 250 ms in tutto).
+export const VIBRAZIONI = Object.freeze({
+  tocco: 8, pressione: 12, scatto: 6, presa: 20, rilascio: 10, soglia: 14,
+  conferma: [12, 60, 18], annulla: [8, 40, 8], elimina: 30, avviso: [20, 80, 20],
+  errore: [30, 50, 30, 50, 30], traguardo: [10, 50, 10, 50, 30],
+});
+const ESITI = new Set(['conferma', 'annulla', 'elimina', 'avviso', 'errore', 'traguardo']);
+const ESSENZIALI = new Set(['presa', ...ESITI]); // le sole vibrazioni dell'impostazione «Essenziale»
+const INTERVALLO = { tocco: 60, scatto: 60 }; // ms minimi tra due vibrazioni uguali (grafici, riordino veloce)
+const lunghezza = (seq) => (Array.isArray(seq) ? seq.reduce((a, b) => a + b, 0) : seq);
+
+// Impostazione «Vibrazione» (Account → Aspetto), solo su questo dispositivo: completa (predefinita), essenziale, spenta
+const KEY_VIBRAZIONE = 'contabilita.vibrazione';
+export const VOCI_VIBRAZIONE = ['completa', 'essenziale', 'spenta'];
+export function vibrazione() {
+  try { const v = localStorage.getItem(KEY_VIBRAZIONE); return VOCI_VIBRAZIONE.includes(v) ? v : 'completa'; } catch { return 'completa'; }
+}
+export function impostaVibrazione(v) {
+  if (!VOCI_VIBRAZIONE.includes(v)) return;
+  try { localStorage.setItem(KEY_VIBRAZIONE, v); } catch { /* resta la scelta di prima */ }
+}
+// Il dispositivo può vibrare: c'è l'API e il puntatore principale è un dito (non su desktop né su iPhone)
+const mqDito = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : null;
+export const puoVibrare = () => typeof navigator !== 'undefined' && 'vibrate' in navigator && !!mqDito?.matches;
+
+// main.js registra qui una funzione che dice se lo stato attuale ha appena fatto scattare un avviso (fondo sotto il
+// target, budget vicino al limite o sforato) non ancora segnalato: dopo un salvataggio 'conferma' diventa 'avviso'.
+let nuovoAvviso = null;
+export function controlloAvvisi(fn) { nuovoAvviso = fn; }
+
+let chiamate = 0; // vibrazioni chieste finora (anche quelle saltate): avviaVibrazioni le usa per «una per gesto»
+let esito = { nome: '', fine: 0 }; // esito in corso e quando finisce
+const ultimoGesto = {};
+// Fa vibrare il telefono con una delle VIBRAZIONI. Non fa nulla se l'API manca, il puntatore non è un dito,
+// l'impostazione la esclude o la pagina non è visibile; non lancia mai errori.
+// Precedenza: un esito interrompe qualsiasi vibrazione in corso; un gesto non interrompe un esito.
+export function vibra(nome) {
+  chiamate++;
+  try {
+    if (!(nome in VIBRAZIONI) || !puoVibrare() || document.visibilityState !== 'visible') return;
+    const imp = vibrazione();
+    if (imp === 'spenta') return;
+    if (nome === 'conferma' && nuovoAvviso?.()) nome = 'avviso';
+    if (imp === 'essenziale' && !ESSENZIALI.has(nome)) return;
+    const seq = VIBRAZIONI[nome];
+    const ora = performance.now();
+    if (ESITI.has(nome)) {
+      // lo stesso esito già in corso (per esempio l'errore all'uscita dal campo e poi al salvataggio) non riparte
+      if (esito.nome === nome && ora < esito.fine) return;
+      navigator.vibrate(0);
+      esito = { nome, fine: ora + lunghezza(seq) };
+    } else {
+      if (ora < esito.fine) return;
+      if (INTERVALLO[nome] && ora - (ultimoGesto[nome] ?? -Infinity) < INTERVALLO[nome]) return;
+      ultimoGesto[nome] = ora;
+    }
+    navigator.vibrate(seq);
+  } catch { /* il dispositivo non vibra: nessun errore */ }
+}
+
+// Vibrazioni dei gesti comuni a tutta l'app, con un solo ascolto sul documento (da agganciare una volta, main.js):
+// - una nuova voce della navigazione e una nuova scelta in un gruppo collegato o tra i chip: 'tocco';
+// - il pulsante «Nuovo» e i pulsanti (.btn, .add-row) che aprono una finestra (non una conferma né un calendario): 'pressione';
+// - interruttori e caselle cambiati dall'utente: 'tocco'.
+// Se chi gestisce il clic ha già fatto vibrare qualcosa (un esito, una freccia), qui non vibra nulla: una per gesto.
+let aperture = 0, ultimaFinestra = null; // finestre aperte da modal()
+const SCELTE = '.seg > button, [data-scorre] > button, [data-scorre] > a, .chip';
+export function avviaVibrazioni() {
+  let clic = null;
+  document.addEventListener('click', (e) => {
+    clic = null;
+    const el = e.target.closest?.('button, a');
+    if (!el || el.disabled) return;
+    let gesto = '';
+    if (el.matches('#fab')) gesto = 'pressione';
+    else if (el.matches('.nav a')) gesto = el.classList.contains('on') ? '' : 'tocco';
+    else if (el.matches(SCELTE)) gesto = el.matches('[aria-pressed="true"], .on') ? '' : 'tocco';
+    else if (el.matches('.btn, .add-row')) gesto = 'finestra';
+    if (gesto) clic = { gesto, chiamate, aperture };
+  }, true);
+  document.addEventListener('click', () => {
+    const c = clic;
+    clic = null;
+    if (!c || c.chiamate !== chiamate) return;
+    if (c.gesto !== 'finestra') { vibra(c.gesto); return; }
+    const f = ultimaFinestra;
+    if (aperture !== c.aperture && f?.open && !f.matches('.picker, .chiede-conferma')) vibra('pressione');
+  });
+  document.addEventListener('change', (e) => {
+    if (e.isTrusted && e.target.matches?.('input[type="checkbox"]')) vibra('tocco');
   });
 }
 
