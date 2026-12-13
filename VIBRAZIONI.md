@@ -61,13 +61,13 @@ Durate in millisecondi. Nelle sequenze i numeri alternano vibrazione e pausa.
 
 | Evento | Vibrazione |
 | --- | --- |
-| Movimento, trasferimento, correzione del saldo, rilevazione, debito o credito, rimborso, ricorrenza, piano rateale o budget salvato | `conferma` |
+| Movimento, trasferimento, correzione del saldo, rilevazione, debito o credito, rimborso, ricorrenza, piano rateale, budget, strumento, operazione o prezzi degli investimenti salvati | `conferma` |
 | "Aggiungi e duplica", "Salva e duplica", "Duplica" | `conferma` |
 | Tag aggiunto a un movimento o a tutti i risultati della ricerca | `tocco` |
-| Eliminazione confermata (movimento, trasferimento, fondo, categoria, budget, piano, ricorrenza, voce di soldi buttati) | `elimina` |
+| Eliminazione confermata (movimento, trasferimento, fondo, categoria, budget, piano, ricorrenza, voce di soldi buttati, strumento, operazione o prezzo degli investimenti) | `elimina` |
 | "Annulla" in un toast, "Riapri il piano" | `annulla` |
 | "Sincronizza ora" riuscita, frase segreta accettata, backup importato o esportato | `conferma` |
-| Campo mancante o non valido, ripartizione tra i fondi che non torna, fondo già usato che non si può eliminare | `errore` |
+| Campo mancante o non valido, ripartizione tra i fondi che non torna, fondo già usato o operazione degli investimenti che non si possono eliminare | `errore` |
 | Frase segreta sbagliata, accesso rifiutato, "Sincronizza ora" fallita | `errore` |
 | Dopo un salvataggio, un budget passa a "vicino al limite" o "sforato" | `avviso` al posto di `conferma` |
 | Dopo un salvataggio, un fondo scende sotto il target | `avviso` al posto di `conferma` |

@@ -2,7 +2,7 @@
 // Chiuso: titolo, totale, contatore e un'anteprima di al massimo 4 voci. Aperto: le righe complete, a blocchi.
 // Lo stato di ogni gruppo si ricorda sul dispositivo (localStorage "contabilita.gruppi": { idGruppo: true/false });
 // senza una scelta il gruppo è chiuso sul telefono e aperto da 900 px in su.
-import { esc, apriChiudi, anima, cascata, animazioniAttive } from './ui.js';
+import { esc, apriChiudi, anima, cascata, animazioniAttive, vibra } from './ui.js';
 
 const KEY = 'contabilita.gruppi';
 const ANTEPRIMA = 4;
@@ -99,12 +99,14 @@ export function apri(id, anima = false) {
 }
 
 // Un solo ascolto sul documento, da agganciare una volta all'avvio: l'intestazione apre e chiude,
-// un tocco sull'anteprima di un gruppo chiuso lo apre
+// un tocco sull'anteprima di un gruppo chiuso lo apre (con la vibrazione 'tocco')
 export function avvia() {
   document.addEventListener('click', (e) => {
     const head = e.target.closest('.gruppo.multi > button.gr-head');
     const prev = !head && e.target.closest('.gruppo.multi:not(.aperto) > .gr-prev');
     const sec = (head || prev)?.closest('.gruppo');
-    if (sec) cambia(sec, !sec.classList.contains('aperto'));
+    if (!sec) return;
+    vibra('tocco');
+    cambia(sec, !sec.classList.contains('aperto'));
   });
 }

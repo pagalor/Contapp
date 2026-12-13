@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, saldoCls, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox, errore, lampeggia } from './ui.js';
+import { esc, $, $$, modal, toast, confirmBox, errore, lampeggia, vibra } from './ui.js';
 import { dateInput } from './datepick.js';
 import * as G from './gruppi.js';
 
@@ -109,7 +109,7 @@ const fondoOptions = (sel) => '<option value="">Nessuno (non tocca i fondi)</opt
 function amountBinding(input, get, set) {
   input.addEventListener('focus', () => { const v = get(); input.value = v ? (v.espr || plain(v.val)) : ''; input.select(); });
   input.addEventListener('blur', () => {
-    try { const p = parseAmount(input.value); set(p); } catch (e) { toast(e.message); }
+    try { const p = parseAmount(input.value); set(p); } catch (e) { vibra('errore'); toast(e.message); }
     const v = get(); input.value = v ? fmt(v.val) : '';
   });
 }
@@ -187,7 +187,7 @@ function editor(rec) {
       paintRimb();
     }
     if (e.target.closest('[data-full]')) {
-      if (res() > 0.005) d.rimborsi.push({ data: M.todayIso(), val: res(), espr: null, fondo: '' });
+      if (res() > 0.005) { d.rimborsi.push({ data: M.todayIso(), val: res(), espr: null, fondo: '' }); vibra('traguardo'); }
       paintRimb();
       toast(auto ? 'Indica su quale fondo sono arrivati o da quale sono usciti i soldi, poi salva.' : 'Segnato come saldato: premi Salva.');
     }
@@ -195,7 +195,7 @@ function editor(rec) {
     if (rm) { d.rimborsi.splice(Number(rm.closest('.rimb-row').dataset.i), 1); paintRimb(); }
     if (e.target.closest('[data-del]')) {
       if (!(await confirmBox('Eliminare questa voce e i suoi rimborsi?', { ok: 'Elimina', danger: true }))) return;
-      store.remove(rec.id); dlg.close(); draw();
+      store.remove(rec.id); vibra('elimina'); dlg.close(); draw();
       toast('Voce eliminata', { action: 'Annulla', onAction: () => { store.save('debt', rec.id, rec.data); draw(); } });
     }
   });
@@ -210,6 +210,7 @@ function editor(rec) {
       rimborsi: d.rimborsi.filter((p) => typeof p.val === 'number' && p.val > 0 && p.data),
     };
     store.save('debt', rec ? rec.id : store.newId(), data);
+    vibra('conferma');
     toast(isNew ? 'Registrato' : 'Aggiornato');
     draw();
     if (!isNew) lampeggia(root, `.debt[data-id="${CSS.escape(rec.id)}"]`);

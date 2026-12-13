@@ -7,7 +7,7 @@ import * as sync from './sync.js';
 import * as demo from './demo.js';
 import * as store from './store.js';
 import * as D from './dispositivi.js';
-import { esc, $, modal, confirmBox, promptBox, anima, cascata, durata } from './ui.js';
+import { esc, $, modal, confirmBox, promptBox, anima, cascata, durata, vibra } from './ui.js';
 
 const ICO = {
   sync: '<path d="M7.2 18.5h10a4.3 4.3 0 0 0 .7-8.55 6.2 6.2 0 0 0-11.6-1.1A4.9 4.9 0 0 0 7.2 18.5z"/>',
@@ -106,7 +106,8 @@ function apriSync() {
   syncBox = $('#pan-sync', dlg);
   paintSyncPanel();
   dlg.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-pan-sync]')) sync.syncNow();
+    // «Sincronizza ora»: 'conferma' se riesce, 'errore' se no (VIBRAZIONI.md); la sincronizzazione automatica non vibra
+    if (e.target.closest('[data-pan-sync]')) sync.syncNow().then(() => vibra(sync.getStatus().state === 'ok' ? 'conferma' : 'errore'));
     if (e.target.closest('[data-pan-chiudi]')) dlg.close();
     const a = e.target.closest('a[href="#sincronizzazione"]');
     if (a) { e.preventDefault(); dlg.close(); vaiDaPannello('#sincronizzazione', 'sync'); return; }

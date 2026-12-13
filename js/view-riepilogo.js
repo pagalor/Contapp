@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { parseAmount, fmt, fmtEur, fmtEur0, fmtSigned, saldoCls, plain, round2 } from './expr.js';
-import { esc, $, toast, modal, contaImporti } from './ui.js';
+import { esc, $, toast, modal, contaImporti, vibra } from './ui.js';
 import * as G from './gruppi.js';
 import { catBars, toggleCat, tagPies } from './catstats.js';
 import { monthInput, setPick } from './datepick.js';
@@ -82,7 +82,7 @@ function bindPeriodo(ys) {
   root.querySelector('.rie-anni').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || b.disabled) return;
-    if (b.dataset.periodo) { location.hash = '#riepilogo/' + b.dataset.periodo; return; }
+    if (b.dataset.periodo) { vibra('pressione'); location.hash = '#riepilogo/' + b.dataset.periodo; return; } // frecce dell'anno
     if (b.hasAttribute('data-scegli')) {
       const dlg = modal(`<div class="dlg rie-scelta">
         <header class="dlg-head"><h2>Periodo</h2><button type="button" class="icon-btn" data-x aria-label="Chiudi">×</button></header>
@@ -452,6 +452,7 @@ function bind() {
       const row = e.target.closest('.butt-row');
       const r = store.get(row.dataset.id);
       store.remove(row.dataset.id);
+      vibra('elimina');
       draw();
       if (r) toast('Voce eliminata', { action: 'Annulla', onAction: () => { store.save('butt', r.id, r.data); draw(); } });
     }
@@ -472,7 +473,7 @@ function bind() {
         const p = parseAmount(e.target.value);
         store.patch(r.id, { val: p?.val ?? null, espr: p?.espr ?? null });
         e.target.value = fmt(p?.val);
-      } catch (err) { toast(err.message); e.target.value = fmt(r.data.val); }
+      } catch (err) { vibra('errore'); toast(err.message); e.target.value = fmt(r.data.val); }
     } else {
       store.patch(r.id, { desc: e.target.value.trim() });
     }

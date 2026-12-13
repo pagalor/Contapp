@@ -5,7 +5,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import * as C from './charts.js';
 import { fmt, fmtEur, fmtEur0, fmtSigned, fmtN, plainN } from './expr.js';
-import { esc, $, modal, toast, confirmBox, errore, contaImporti, lampeggia } from './ui.js';
+import { esc, $, modal, toast, confirmBox, errore, contaImporti, lampeggia, vibra } from './ui.js';
 import { bindAmount, movDialog } from './dialogs.js';
 import { dateInput } from './datepick.js';
 import { titoloConRitorno } from './pannelli.js';
@@ -319,7 +319,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
     const t = String(s || '').trim().replace('%', '');
     if (!t) return null;
     const v = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
-    if (!Number.isFinite(v) || v < 0 || v > 100) { toast(`${campo}: scrivi una percentuale tra 0 e 100.`); return undefined; }
+    if (!Number.isFinite(v) || v < 0 || v > 100) { toast(`${campo}: scrivi una percentuale tra 0 e 100.`); vibra('errore'); return undefined; }
     return v;
   };
   f.addEventListener('click', async (e) => {
@@ -333,6 +333,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
       for (const p of prezzi) store.remove(p.id);
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       location.hash = '#investimenti';
       toast('Strumento eliminato', { action: 'Annulla', onAction: () => {
         store.save('inv', rec.id, backup);
@@ -358,6 +359,7 @@ export function strumentoDialog({ rec = null, onDone } = {}) {
       archiviato: f.archiviato ? f.archiviato.checked : false, note: f.note.value.trim() || null,
     });
     dlg.close();
+    vibra('conferma');
     toast(isNew ? 'Strumento aggiunto' : 'Modifiche salvate');
     onDone && onDone(id);
   });
@@ -472,11 +474,12 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
     }
     if (e.target.closest('[data-del]')) {
       const err = M.verificaOps(rec.data.inv, { senza: rec.id });
-      if (err) { toast(`Non si può eliminare: la vendita del ${fmtD(err.op.data.data)} supererebbe la quantità posseduta.`); return; }
+      if (err) { toast(`Non si può eliminare: la vendita del ${fmtD(err.op.data.data)} supererebbe la quantità posseduta.`); vibra('errore'); return; }
       if (!(await confirmBox(`Eliminare questa operazione (${M.opInvNome(M.opTipo(rec.data)).toLowerCase()} del ${fmtD(rec.data.data)})?`, { ok: 'Elimina', danger: true }))) return;
       const backup = { ...rec.data };
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       onDone && onDone();
       toast('Operazione eliminata', { action: 'Annulla', onAction: () => { store.save('invop', rec.id, backup); onDone && onDone(); } });
     }
@@ -490,10 +493,10 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
     if (e.submitter && e.submitter.value !== 'save') return;
     e.preventDefault();
     document.activeElement?.blur?.();
-    if (!d.data) { toast('Scegli la data.'); return; }
+    if (!d.data) { toast('Scegli la data.'); vibra('errore'); return; }
     if (!(qta?.val > 0)) { errore(f.qta, 'Scrivi una quantità maggiore di zero.'); return; }
     if (!(prezzo?.val >= 0)) { errore(f.prezzo, 'Scrivi il prezzo.'); return; }
-    if ((comm?.val ?? 0) < 0 || (tasse?.val ?? 0) < 0) { toast('Commissioni e tasse non possono essere negative.'); return; }
+    if ((comm?.val ?? 0) < 0 || (tasse?.val ?? 0) < 0) { toast('Commissioni e tasse non possono essere negative.'); vibra('errore'); return; }
     const vende = M.opVende(d);
     const id = rec ? rec.id : store.newId();
     const data = {
@@ -507,10 +510,12 @@ export function invOpDialog({ rec = null, inv = null, tipo = 'acquisto', onDone 
       const i = store.get(err.op.data.inv);
       toast(err.op.id === id ? `Al ${fmtD(data.data)} possiedi solo ${fmtQta(i, err.qta)}: non puoi venderne di più.`
         : `Così la vendita del ${fmtD(err.op.data.data)} supererebbe la quantità posseduta (${fmtQta(i, err.qta)}).`);
+      vibra('errore');
       return;
     }
     store.save('invop', id, data);
     dlg.close();
+    vibra('conferma');
     toast(isNew ? `${M.opInvNome(data.tipo)} ${data.tipo === 'vendita' ? 'registrata' : 'registrato'}` : 'Modifiche salvate');
     onDone && onDone(id);
   });
@@ -565,6 +570,7 @@ export function prezziDialog({ ids = null, rec = null, onDone } = {}) {
       const backup = { ...rec.data };
       store.remove(rec.id);
       dlg.close();
+      vibra('elimina');
       onDone && onDone();
       toast('Prezzo eliminato', { action: 'Annulla', onAction: () => { store.save('invpr', rec.id, backup); onDone && onDone(); } });
     }
@@ -574,13 +580,14 @@ export function prezziDialog({ ids = null, rec = null, onDone } = {}) {
     e.preventDefault();
     document.activeElement?.blur?.();
     const date = f.data.value;
-    if (!date) { toast('Scegli la data.'); return; }
+    if (!date) { toast('Scegli la data.'); vibra('errore'); return; }
     const scritti = Object.entries(vals).filter(([, v]) => v && v.val > 0);
-    if (Object.values(vals).some((v) => !(v.val > 0))) { toast('Un prezzo deve essere maggiore di zero.'); return; }
-    if (rec && !scritti.length) { toast('Scrivi il prezzo, oppure eliminalo.'); return; }
+    if (Object.values(vals).some((v) => !(v.val > 0))) { toast('Un prezzo deve essere maggiore di zero.'); vibra('errore'); return; }
+    if (rec && !scritti.length) { toast('Scrivi il prezzo, oppure eliminalo.'); vibra('errore'); return; }
     if (rec && rec.data.date !== date) store.remove(rec.id);
     for (const [id, v] of scritti) M.salvaPrezzo(id, date, v, 'manuale');
     dlg.close();
+    if (scritti.length) vibra('conferma');
     toast(scritti.length ? (scritti.length === 1 ? 'Prezzo salvato' : `${scritti.length} prezzi salvati`) : 'Nessun prezzo cambiato');
     onDone && onDone();
   });

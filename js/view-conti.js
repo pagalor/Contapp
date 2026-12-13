@@ -2,7 +2,7 @@ import * as store from './store.js';
 import * as M from './model.js';
 import { titoloConRitorno } from './pannelli.js';
 import { parseAmount, fmt, fmtEur, fmtSigned, plain, round2 } from './expr.js';
-import { esc, $, $$, toast, confirmBox, contaImporti } from './ui.js';
+import { esc, $, $$, toast, confirmBox, contaImporti, vibra } from './ui.js';
 import { transferDialog, adjustDialog } from './dialogs.js';
 import { dateInput } from './datepick.js';
 import { fmtDate, fmtDateShort } from './view-patrimonio.js';
@@ -137,9 +137,10 @@ function bindConfig(last) {
     }
     if (act === 'del') {
       const id = e.target.closest('.acc-row').dataset.id;
-      if (used(id)) { toast('Questo fondo è usato da movimenti o rilevazioni: archivialo invece di eliminarlo.', { ms: 6000 }); return; }
+      if (used(id)) { vibra('errore'); toast('Questo fondo è usato da movimenti o rilevazioni: archivialo invece di eliminarlo.', { ms: 6000 }); return; }
       if (!(await confirmBox(`Eliminare "${M.accName(id)}"?`, { ok: 'Elimina', danger: true }))) return;
       store.remove(id);
+      vibra('elimina');
       paintRows();
     }
   });
@@ -164,7 +165,7 @@ function bindConfig(last) {
         const val = k === 'saldoIniziale' ? (p?.val ?? 0) : (p?.val ?? null);
         store.patch(id, { [k]: val, [exprKey[k]]: p?.espr || null });
         e.target.value = fmt(p?.val);
-      } catch (err) { toast(err.message); }
+      } catch (err) { vibra('errore'); toast(err.message); }
     }
   });
   sec.addEventListener('focusout', (e) => {

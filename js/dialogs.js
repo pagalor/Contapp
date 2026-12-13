@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as M from './model.js';
 import { parseAmount, fmt, fmtEur, plain, round2 } from './expr.js';
-import { esc, $, $$, modal, toast, confirmBox, stepper, errore, anima, flip } from './ui.js';
+import { esc, $, $$, modal, toast, confirmBox, stepper, errore, anima, flip, vibra } from './ui.js';
 import { dayPicker, dateInput, setPick } from './datepick.js';
 
 const accOptions = (sel, { empty = '' } = {}) =>
@@ -89,8 +89,8 @@ export function splitEditor(rec, onDone) {
     if (e.target.closest('[data-save]')) {
       document.activeElement?.blur?.();
       const used = parts.filter((p) => p.c && p.val != null && Math.abs(p.val) > 0.0001);
-      if (parts.some((p) => !p.c && p.val)) { toast('Scegli il fondo per ogni importo.'); return; }
-      if (Math.abs(rest()) >= 0.005) { toast('La somma dei fondi deve essere uguale al totale del movimento.'); return; }
+      if (parts.some((p) => !p.c && p.val)) { vibra('errore'); toast('Scegli il fondo per ogni importo.'); return; }
+      if (Math.abs(rest()) >= 0.005) { vibra('errore'); toast('La somma dei fondi deve essere uguale al totale del movimento.'); return; }
       const conti = used.length === 1 ? [{ c: used[0].c }] : used.map((p) => ({ c: p.c, val: p.val, espr: p.espr }));
       if (rec.id) store.patch(rec.id, { conti, contoAuto: false }); // senza id è una bozza: la ripartizione va a chi ha chiamato
       dlg.close();
@@ -169,10 +169,12 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
   function addTags(raw, focus = false) {
     const inp = $('[data-tagin]', f);
     if (inp) inp.value = ''; // se resta scritto, il ridisegno fa scattare di nuovo l'aggiunta
+    const prima = tags.length;
     for (const part of raw.split(',')) {
       const tg = M.normTag(part);
       if (tg && !tags.some((x) => x.toLowerCase() === tg.toLowerCase())) tags.push(tg);
     }
+    if (tags.length > prima) vibra('tocco'); // tag aggiunto
     paintTags(focus);
   }
   // `keep`: si apre un movimento che ha già i suoi valori, quindi niente suggerimenti
@@ -255,12 +257,14 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
       if (isEdit) {
         store.patch(rec.id, data);
         const id = create(data);
+        vibra('conferma');
         dlg.close();
         toast('Movimento duplicato');
         onDone && onDone(id, data);
         return;
       }
       const id = create(data);
+      vibra('conferma');
       dlg.close();
       toast(data.tipo === 'in' ? 'Entrata aggiunta' : 'Uscita aggiunta');
       onDone && onDone(id, data);
@@ -290,6 +294,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
       if (!ok) return;
       const backup = { ...rec.data };
       store.remove(rec.id);
+      vibra('elimina');
       dlg.close();
       onDone && onDone(null, null);
       toast('Movimento eliminato', { action: 'Annulla', onAction: () => { store.save('mov', rec.id, backup); onDone && onDone(rec.id, backup); } });
@@ -297,6 +302,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
     }
     const op = e.target.closest('[data-op]');
     if (op) {
+      vibra('tocco'); // tasto del tastierino
       const ch = { '−': '-', '×': '*', '÷': '/' }[op.dataset.op] || op.dataset.op;
       const inp = f.amt;
       const s = inp.selectionStart ?? inp.value.length, en = inp.selectionEnd ?? s;
@@ -363,6 +369,7 @@ export function movDialog({ rec = null, tipo = 'out', y, m, d = null, seed = nul
       id = create(data);
       toast(data.tipo === 'in' ? 'Entrata aggiunta' : 'Uscita aggiunta');
     }
+    vibra('conferma');
     dlg.close();
     onDone && onDone(id, data);
   });
@@ -404,7 +411,7 @@ export function transferDialog({ rec = null, da = '', a = '', val = null, date =
   bindAmount(f.val, () => amount, (p) => { amount = p; });
   f.addEventListener('click', (e) => {
     if (e.target.closest('[data-x]')) dlg.close();
-    if (e.target.closest('[data-del]')) { store.remove(rec.id); dlg.close(); toast('Trasferimento eliminato'); onDone && onDone(); }
+    if (e.target.closest('[data-del]')) { store.remove(rec.id); vibra('elimina'); dlg.close(); toast('Trasferimento eliminato'); onDone && onDone(); }
   });
   f.addEventListener('submit', (e) => {
     if (e.submitter?.value !== 'save' && e.submitter) return;
@@ -412,10 +419,13 @@ export function transferDialog({ rec = null, da = '', a = '', val = null, date =
     if (!amount || !(amount.val > 0)) { e.preventDefault(); errore(f.val, "Indica un importo maggiore di zero."); return; }
     if (f.da.value === f.a.value) { e.preventDefault(); errore(f.a, 'Scegli due fondi diversi.'); return; }
     const [y, m, d] = f.date.value.split('-').map(Number);
+    const sotto = () => M.sottoTarget().some((x) => x.c.id === f.a.value);
+    const eraSotto = sotto();
     store.save('trasf', rec ? rec.id : store.newId(), {
       y, m, d, da: f.da.value, a: f.a.value, val: amount.val, espr: amount.espr,
       note: f.note.value.trim() || null, ord: rec?.data.ord ?? Date.now(),
     });
+    vibra(eraSotto && !sotto() ? 'traguardo' : 'conferma'); // riportare un fondo al target è un traguardo
     toast(rec ? 'Trasferimento aggiornato' : 'Trasferimento registrato');
     onDone && onDone();
   });
@@ -449,6 +459,7 @@ export function adjustDialog(contId, onDone) {
     const delta = round2(reale.val - attuale);
     if (Math.abs(delta) < 0.005) { toast('Il saldo era già corretto.'); return; }
     store.save('rett', store.newId(), { date: M.todayIso(), c: contId, delta, note: f.note.value.trim() || null });
+    vibra('conferma');
     toast('Saldo corretto');
     onDone && onDone();
   });
@@ -587,7 +598,7 @@ export function ricDialog({ rec = null, seed = null, onDone } = {}) {
     if (e.target.closest('[data-del]')) {
       if (!(await confirmBox('Eliminare questo movimento ricorrente? Quelli già aggiunti restano dove sono, ma non ne verranno aggiunti altri.', { ok: 'Elimina', danger: true }))) return;
       const backup = rec.data;
-      store.remove(rec.id); dlg.close();
+      store.remove(rec.id); vibra('elimina'); dlg.close();
       toast('Ricorrenza eliminata', { action: 'Annulla', onAction: () => { store.save('ric', rec.id, backup); onDone && onDone(); } });
       onDone && onDone();
     }
@@ -607,6 +618,7 @@ export function ricDialog({ rec = null, seed = null, onDone } = {}) {
       inizio: f.inizio.value, freq: f.freq.value, ogni, fine: f.fine.value || null, note: f.note.value.trim() || null,
     });
     const n = M.generaRicorrenti();
+    vibra('conferma');
     toast(n ? `Salvato: ${n === 1 ? 'aggiunto 1 movimento' : `aggiunti ${n} movimenti`} già scaduti` : 'Ricorrenza salvata');
     onDone && onDone();
   });
@@ -836,13 +848,13 @@ export function rateDialog({ rec = null, seed = null, modello = 'custom', onDone
     if (e.target.closest('[data-reso]')) { chiusuraDialog(rec, 'reso', () => { dlg.close(); onDone && onDone(rec.id); }); return; }
     if (e.target.closest('[data-riapri]')) {
       if (!(await confirmBox('Riaprire il piano? I movimenti della chiusura vengono tolti e le rate ricominciano a essere aggiunte alle scadenze.', { ok: 'Riapri' }))) return;
-      M.riapriPiano(rec.id); dlg.close(); toast('Piano riaperto'); onDone && onDone(rec.id);
+      M.riapriPiano(rec.id); vibra('annulla'); dlg.close(); toast('Piano riaperto'); onDone && onDone(rec.id);
       return;
     }
     if (e.target.closest('[data-del]')) {
       if (!(await confirmBox('Eliminare questo pagamento a rate? I movimenti già aggiunti restano dove sono, ma non ne verranno aggiunti altri.', { ok: 'Elimina', danger: true }))) return;
       const backup = rec.data;
-      store.remove(rec.id); dlg.close();
+      store.remove(rec.id); vibra('elimina'); dlg.close();
       toast('Pagamento a rate eliminato', { action: 'Annulla', onAction: () => { store.save('rate', rec.id, backup); onDone && onDone(rec.id); } });
       onDone && onDone(null);
     }
@@ -879,6 +891,7 @@ export function rateDialog({ rec = null, seed = null, modello = 'custom', onDone
     // la modalità dell'ultimo piano salvato è quella proposta per il prossimo
     if (data.modalita !== M.modalitaRate()) M.setCfg({ modalitaRate: data.modalita });
     const g = M.generaRate();
+    vibra('conferma');
     dlg.close();
     toast(g.rate ? `Salvato: ${g.rate === 1 ? 'aggiunta 1 rata già scaduta' : `aggiunte ${g.rate} rate già scadute`}` : isNew ? 'Pagamento a rate salvato' : 'Modifiche salvate');
     onDone && onDone(id);
@@ -937,6 +950,7 @@ export function chiusuraDialog(p, tipo, onDone) {
     if (val < 0 || (!reso && !(val > 0))) { errore(f.val, reso ? 'Il rimborso non può essere negativo.' : 'Indica quanto hai pagato.'); return; }
     const args = { data: f.date.value, val, espr: amount?.espr || null, fondo: f.fondo.value };
     if (reso) M.resoPiano(p.id, args); else M.saldaPiano(p.id, args);
+    vibra(reso ? 'conferma' : 'traguardo'); // «Salda il residuo» chiude il piano: traguardo
     dlg.close();
     toast(reso ? 'Piano annullato per reso' : 'Piano saldato', { action: 'Annulla', ms: 6000, onAction: () => { M.riapriPiano(p.id); onDone && onDone(); } });
     onDone && onDone();

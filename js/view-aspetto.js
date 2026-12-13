@@ -1,5 +1,6 @@
-// Pagina Aspetto (#aspetto): tema chiaro, scuro o di sistema e installazione come app.
-import { $, animazioniAttive, durata } from './ui.js';
+// Pagina Aspetto (#aspetto): tema chiaro, scuro o di sistema, vibrazione (solo sui dispositivi che possono vibrare)
+// e installazione come app.
+import { $, $$, animazioniAttive, durata, puoVibrare, vibrazione, impostaVibrazione, vibra } from './ui.js';
 import { testataAccount } from './pannelli.js';
 
 let root;
@@ -14,6 +15,7 @@ export function render(el) {
           <select id="theme">
             <option value="auto">Come il sistema</option><option value="light">Chiaro</option><option value="dark">Scuro</option>
           </select></label>
+        ${puoVibrare() ? vibrazioneHTML() : ''}
         <div id="install-box"></div>
       </section>
     </section>`;
@@ -23,7 +25,25 @@ export function render(el) {
     localStorage.setItem('contabilita.theme', theme.value);
     applyTheme(true);
   });
+  // Vibrazione (VIBRAZIONI.md, «Impostazione»): scegliendo una voce parte subito una 'conferma', tranne per «Spenta».
+  // Un solo ascolto sulla sezione, che è nuova a ogni visita della pagina.
+  $('.impost', root).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vibrazione]');
+    if (!b || b.getAttribute('aria-pressed') === 'true') return;
+    impostaVibrazione(b.dataset.vibrazione);
+    $$('[data-vibrazione]', root).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    vibra('conferma');
+  });
   paintInstall();
+}
+
+const VOCI_VIBRAZIONE = [['completa', 'Completa'], ['essenziale', 'Essenziale'], ['spenta', 'Spenta']];
+function vibrazioneHTML() {
+  const att = vibrazione();
+  return `<div class="field"><span>Vibrazione</span>
+    <div class="seg wide" role="group" aria-label="Vibrazione">${VOCI_VIBRAZIONE.map(([v, t]) =>
+      `<button type="button" data-vibrazione="${v}" aria-pressed="${v === att}">${t}</button>`).join('')}</div>
+    <p class="muted small-note">Essenziale: solo quando prendi un movimento per spostarlo, salvi, elimini, annulli, ricevi un avviso o c'è un errore.</p></div>`;
 }
 
 // Con anima (scelta dalla pagina Aspetto) sfondi, testi e bordi passano al nuovo tema in --t-move: la classe
